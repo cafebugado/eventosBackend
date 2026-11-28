@@ -1,4 +1,3 @@
-
 import httpx
 import pytest
 
@@ -8,9 +7,7 @@ from app.integrations.github import _get
 
 @pytest.mark.asyncio
 async def test_github_user_not_found():
-    transport = httpx.MockTransport(
-        lambda request: httpx.Response(404)
-    )
+    transport = httpx.MockTransport(lambda request: httpx.Response(404))
 
     async with httpx.AsyncClient(transport=transport) as client:
         with pytest.raises(NotFoundError) as exc:
@@ -26,9 +23,7 @@ async def test_github_user_not_found():
 
 @pytest.mark.asyncio
 async def test_github_server_error():
-    transport = httpx.MockTransport(
-        lambda request: httpx.Response(500)
-    )
+    transport = httpx.MockTransport(lambda request: httpx.Response(500))
 
     async with httpx.AsyncClient(transport=transport) as client:
         with pytest.raises(ExternalServiceError) as exc:

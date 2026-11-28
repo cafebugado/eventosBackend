@@ -12,6 +12,7 @@ _CACHE_TTL_SECONDS = 5 * 60
 
 _cache: dict[str, tuple[float, object]] = {}
 
+
 async def _get(
     client: httpx.AsyncClient,
     url: str,
@@ -28,17 +29,12 @@ async def _get(
             if not_found_message:
                 raise NotFoundError(not_found_message) from exc
 
-        raise ExternalServiceError(
-            f"Falha ao consultar a API do GitHub: {exc.response.status_code}"
-        ) from exc
+        raise ExternalServiceError(f"Falha ao consultar a API do GitHub: {exc.response.status_code}") from exc
 
     except httpx.RequestError as exc:
-        raise ExternalServiceError(
-            "Falha ao consultar a API do GitHub"
-        ) from exc
+        raise ExternalServiceError("Falha ao consultar a API do GitHub") from exc
 
     return response
-
 
 
 def _cache_get(key: str) -> object | None:
