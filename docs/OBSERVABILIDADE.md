@@ -100,7 +100,8 @@ logs do structlog saem no mesmo formato.
 | Sempre | `timestamp` (ISO 8601, UTC), `level` (maiúsculo), `event`, `logger`, `service`, `environment` |
 | Se houver exceção | `exception` (traceback) |
 | Via middleware (contextvars) | `request_id`, `method`, `path` |
-| Só no `http.request.completed` | `status_code`, `duration_ms` e, se existir, `user_id` |
+| Via autenticação (contextvars), se a requisição tiver token válido | `user_id` |
+| Só no `http.request.completed` | `status_code`, `duration_ms` |
 
 ### Log de acesso: `http.request.completed`
 
@@ -110,8 +111,8 @@ O middleware emite **um** log por requisição, com `event: "http.request.comple
 - `path` não inclui a query string.
 - `duration_ms` vai do início da requisição até o último body. **Não** espera
   `BackgroundTask`.
-- `user_id` é opcional e aparece só neste log. É um identificador opaco, nunca dado
-  pessoal. Preencher esse campo (a dependency de auth) não faz parte desta task.
+- `user_id` aparece quando a requisição tem um token válido (ver
+  [`user_id` nos logs](#user_id-nos-logs)). Em rotas públicas, sem token, o campo some.
 - O `uvicorn.access` está **silenciado** (`propagate = False` com `NullHandler`). O
   `http.request.completed` é a única linha de acesso. Os loggers `uvicorn` e
   `uvicorn.error` continuam propagando (startup e erros do servidor).
@@ -157,9 +158,46 @@ campos na chamada do log.
 Fora de uma requisição (por exemplo, no startup do app), não há contexto vinculado, então
 o log sai sem `request_id`, `method` e `path`.
 
-O campo `user_id` do contrato é diferente dos campos livres do exemplo: ele só aparece no
-`http.request.completed`, e só quando a requisição fornece o identificador. Para campos
-próprios, use nomes que não colidam com os do contrato.
+O campo `user_id` é preenchido pela autenticação (ver abaixo). Não o passe na chamada do
+log. Para campos próprios, use nomes que não colidam com os do contrato (por exemplo,
+`alvo_user_id` para o usuário que sofre a ação).
+
+### `user_id` nos logs
+
+Quando a requisição traz um token válido, as dependencies `get_current_user` e
+`get_optional_user` ([app/core/security.py](../app/core/security.py)) fazem duas coisas:
+
+- gravam `request.state.user_id`, que o middleware lê para o `http.request.completed`;
+- vinculam `user_id` às contextvars do structlog, então **todo log emitido dali até o fim
+  da requisição** leva o campo, inclusive os da stdlib.
+
+O `user_id` é o `sub` do JWT (UUID), um identificador opaco, não um dado pessoal. Com
+token ausente ou inválido, o campo não aparece. Como o middleware limpa as contextvars no
+início de cada requisição, o `user_id` de uma requisição não vaza para a seguinte.
+
+O `get_db` depende de `get_optional_user`, então qualquer rota que acessa o banco já vincula
+o usuário quando há token, mesmo as públicas.
+
+### Mascaramento de dados sensíveis
+
+O processor `mask_sensitive_data`
+([app/core/log_redaction.py](../app/core/log_redaction.py)) roda no ponto único de
+renderização, depois do traceback e logo antes do `JSONRenderer`. Vale para logs do
+structlog e da stdlib, em todos os ambientes:
+
+- **Chaves sensíveis:** se o nome da chave, em minúsculo, contém `password`, `senha`,
+  `token`, `secret`, `authorization`, `apikey`, `api_key`, `cookie` ou `service_role`, o
+  valor inteiro vira `"***"`, qualquer que seja o tipo. Isso cobre variações como
+  `nova_senha`, `access_token`, `client_secret` e `SUPABASE_SERVICE_ROLE_KEY`.
+- **E-mails:** em qualquer string (a mensagem `event`, valores de campos e o traceback em
+  `exception`), o e-mail é mascarado mantendo a 1ª letra e o domínio:
+  `fulano@dominio.com` vira `f***@dominio.com`.
+- Dicts, listas e tuplas aninhados são percorridos. Outros objetos passam como estão,
+  então **não logue objetos** (models, schemas) cujo `repr` possa conter dado pessoal:
+  logue os campos que interessam.
+
+O mascaramento é uma rede de segurança, não uma licença: continue sem logar senha, token
+nem e-mail de propósito.
 
 ## Sentry (rastreamento de erros)
 
@@ -322,9 +360,16 @@ ferramenta não é ativada, sem erro e sem necessidade de alterar código.
 - **Serverless não validado.** Não foi validado se logs podem se perder quando o runtime
   da Vercel congela o processo logo após a resposta.
 
+- **O mascaramento não vale para o Sentry.** O `LoggingIntegration` do Sentry lê o
+  registro da stdlib antes do formatter, então breadcrumbs e eventos de log chegam ao
+  Sentry sem passar pelo `mask_sensitive_data`. Por isso continua valendo a regra de não
+  logar dado pessoal de propósito.
+
 ## Follow-ups
 
 Itens identificados e fora do escopo desta task:
+
+- Aplicar o mesmo mascaramento no Sentry (`before_send` e `before_breadcrumb`).
 
 - Middleware interno que converta exceções não tratadas em resposta, para o 500 levar
   `X-Request-ID` e CORS.

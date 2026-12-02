@@ -5,6 +5,7 @@ import structlog
 from structlog.typing import EventDict, Processor, WrappedLogger
 
 from app.core.config import settings
+from app.core.log_redaction import mask_sensitive_data
 
 HANDLER_NAME = "app-json-stdout"
 
@@ -64,6 +65,8 @@ def setup_logging(level: int | str | None = None) -> None:
         processors=[
             structlog.stdlib.ProcessorFormatter.remove_processors_meta,
             structlog.processors.format_exc_info,  # -> "exception"
+            # Por último antes de renderizar: pega os extras da stdlib e o traceback.
+            mask_sensitive_data,
             structlog.processors.JSONRenderer(),
         ],
     )

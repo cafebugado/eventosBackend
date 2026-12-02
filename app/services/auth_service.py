@@ -235,5 +235,6 @@ class AuthService:
         try:
             await asyncio.to_thread(client.auth.reset_password_for_email, email)
         except AuthApiError:
-            # Nao revela se o email existe ou nao, para evitar enumeracao de contas
-            logger.warning("Falha ao solicitar reset de senha para %s", email)
+            # Nao revela se o email existe ou nao, para evitar enumeracao de contas.
+            # O e-mail fica fora do log (dado pessoal).
+            logger.warning("Falha ao solicitar reset de senha")
