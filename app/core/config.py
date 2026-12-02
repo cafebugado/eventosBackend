@@ -26,11 +26,14 @@ class Settings(BaseSettings):
     @field_validator("LOG_LEVEL", mode="before")
     @classmethod
     def _normaliza_log_level(cls, value: object) -> object:
-        return value.strip().upper() if isinstance(value, str) else value
+        # Vazio (ex.: "LOG_LEVEL=" no .env) vale como "não definido": usa o padrão do ambiente.
+        if isinstance(value, str):
+            return value.strip().upper() or None
+        return value
 
-    @field_validator("ENVIRONMENT", mode="before")
+    @field_validator("ENVIRONMENT", "LOG_FORMAT", mode="before")
     @classmethod
-    def _normaliza_environment(cls, value: object) -> object:
+    def _normaliza_minusculo(cls, value: object) -> object:
         return value.strip().lower() if isinstance(value, str) else value
 
     SENTRY_DSN: str = ""
@@ -41,7 +44,12 @@ class Settings(BaseSettings):
         default="development",
         validation_alias=AliasChoices("ENVIRONMENT", "VERCEL_ENV"),
     )
-    LOG_LEVEL: Literal["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"] = "INFO"
+    # None = padrão do ambiente: DEBUG em development, INFO nos demais (ver effective_log_level).
+    LOG_LEVEL: Literal["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"] | None = None
+    # auto = console (legível, colorido) em development e JSON nos demais.
+    LOG_FORMAT: Literal["auto", "json", "console"] = "auto"
+    # Loga o SQL gerado pelo SQLAlchemy. Só tem efeito em development (o SQL leva parâmetros).
+    LOG_SQL: bool = False
 
     # OAuth
     OAUTH_REDIRECT_URL: str = ""
@@ -52,6 +60,22 @@ class Settings(BaseSettings):
     @property
     def cors_origins_list(self) -> list[str]:
         return [origin.strip() for origin in self.CORS_ORIGINS.split(",") if origin.strip()]
+
+    @property
+    def effective_log_level(self) -> str:
+        if self.LOG_LEVEL is not None:
+            return self.LOG_LEVEL
+        return "DEBUG" if self.ENVIRONMENT == "development" else "INFO"
+
+    @property
+    def effective_log_format(self) -> Literal["json", "console"]:
+        if self.LOG_FORMAT != "auto":
+            return self.LOG_FORMAT
+        return "console" if self.ENVIRONMENT == "development" else "json"
+
+    @property
+    def log_sql_enabled(self) -> bool:
+        return self.LOG_SQL and self.ENVIRONMENT == "development"
 
     @property
     def supabase_jwks_url(self) -> str:

@@ -17,7 +17,7 @@ log, resposta HTTP e Sentry pelo `request_id`, e o que ainda não está coberto.
 | Necessidade | Ferramenta | O que resolve |
 |---|---|---|
 | Erros em produção | **Sentry** | Captura exceções não tratadas e logs de nível ERROR, com stack trace, contexto da requisição e agrupamento automático de issues |
-| Logs | **structlog** | Logs em JSON estruturado (em vez de texto livre), fáceis de filtrar e buscar |
+| Logs | **structlog** | Logs estruturados: JSON em produção, fáceis de filtrar e buscar; legíveis no terminal em desenvolvimento |
 | Correlação | **`X-Request-ID`** | O mesmo `request_id` no header da resposta, em todo log da requisição e na tag do Sentry |
 | Performance e tracing distribuído | **OpenTelemetry → Grafana Cloud** | Latência por endpoint, volume de chamadas, rastreio de uma requisição ponta a ponta |
 | Disponibilidade | **`/health`** | Endpoint simples para checagem externa (uptime monitors) |
@@ -93,7 +93,44 @@ logs do structlog saem no mesmo formato.
 **Onde fica o código:** [app/core/logging.py](../app/core/logging.py), função
 `setup_logging()`.
 
+### Formato e nível por ambiente
+
+Sem configurar nada, o log se ajusta ao ambiente (`ENVIRONMENT`, ou `VERCEL_ENV` na
+Vercel):
+
+| Ambiente | Formato (`LOG_FORMAT=auto`) | Nível (`LOG_LEVEL` vazio) |
+|---|---|---|
+| `development` | `console`: uma linha legível por log, colorida no terminal | `DEBUG` |
+| `preview`, `production` | `json`: o contrato de campos abaixo | `INFO` |
+
+Em development a saída fica assim:
+
+```text
+09:48:46 [info     ] http.request.completed         [app.core.middleware] duration_ms=1.3 method=GET path=/openapi.json request_id=demo-1 status_code=200
+```
+
+- O formato `console` mostra a hora local (`HH:MM:SS`), o nível, o `event`, o `logger`
+  entre colchetes e os demais campos como `chave=valor`. Ele omite `service` e
+  `environment`, que não mudam durante o desenvolvimento. Exceções saem com traceback
+  completo.
+- As cores só aparecem quando a saída é um terminal. Redirecionada para arquivo ou para
+  `docker compose logs` sem TTY, ela sai sem códigos ANSI.
+- Para ver em dev exatamente o JSON de produção, use `LOG_FORMAT=json`.
+- Mesmo com `LOG_LEVEL=DEBUG`, as bibliotecas que despejam detalhes de protocolo
+  (`httpcore`, `hpack`, `h2`, `asyncio`, `PIL`, `multipart`, `watchfiles`) ficam em `INFO`.
+- O `color_message` que o uvicorn anexa aos próprios logs (a mesma mensagem com códigos
+  ANSI) é descartado nos dois formatos.
+
+### Ver o SQL das queries (`LOG_SQL`)
+
+Com `LOG_SQL=true`, o logger `sqlalchemy.engine` passa para `INFO` e cada query aparece
+no log, com os parâmetros. Por levar parâmetros (que podem conter dado pessoal), **só
+tem efeito em `development`**. Em `preview` ou `production` a variável é ignorada e o app
+emite um aviso `logging.log_sql_ignorado` na subida. Padrão: `false`.
+
 ### Contrato de campos
+
+O contrato abaixo vale para o formato `json`, o de `preview` e `production`.
 
 | Quando | Campos |
 |---|---|
@@ -272,6 +309,9 @@ relacionadas a observabilidade:
 | `SENTRY_DSN` | Ativa o Sentry (erros) | Projeto Python/FastAPI no sentry.io |
 | `ENVIRONMENT` | Valor do campo `environment` nos logs e no Sentry. Aceita `development`, `preview`, `production`. Valores com maiúsculas/minúsculas diferentes e espaços externos são normalizados. Valores inválidos, como `staging`, ou uma string vazia causam erro de validação na inicialização. Padrão: `development`. Também lê `VERCEL_ENV`. | Definida por você; na Vercel, `VERCEL_ENV` já vem pronta |
 | `SERVICE_NAME` | Nome do serviço utilizado em `service.name` no OpenTelemetry e no campo `service` dos logs JSON. Padrão: `backend-eventos`. | Configuração da aplicação; pode ser sobrescrita pelo `.env` ou ambiente |
+| `LOG_LEVEL` | Nível mínimo do log: `DEBUG`, `INFO`, `WARNING`, `ERROR`, `CRITICAL` (maiúsculas/minúsculas indiferentes). Vazio ou ausente: `DEBUG` em `development` e `INFO` nos demais. | Definida por você |
+| `LOG_FORMAT` | `auto`, `json` ou `console`. `auto` usa `console` em `development` e `json` nos demais. Padrão: `auto`. | Definida por você |
+| `LOG_SQL` | `true` loga o SQL do SQLAlchemy com os parâmetros. Só tem efeito em `development`. Padrão: `false`. | Definida por você |
 | `OTEL_EXPORTER_OTLP_ENDPOINT` | Endpoint de destino dos traces | Conexão OTLP no Grafana Cloud |
 | `OTEL_EXPORTER_OTLP_HEADERS` | Header de autenticação do OTLP | Token gerado junto com a conexão OTLP |
 
@@ -288,7 +328,8 @@ ferramenta não é ativada, sem erro e sem necessidade de alterar código.
 4. Faça uma requisição com ID próprio e confira que o mesmo valor volta no header:
    `curl -i -H "X-Request-ID: demo-123" http://localhost:8000/docs`
 5. Procure `demo-123` nos logs: deve haver uma linha `http.request.completed` com
-   `"request_id": "demo-123"`, e nenhuma linha do `uvicorn.access`.
+   `request_id=demo-123` (ou `"request_id": "demo-123"` com `LOG_FORMAT=json`), e nenhuma
+   linha do `uvicorn.access`.
 6. Force um erro em qualquer rota e confirme que ele aparece em Issues no Sentry.
 7. Volte ao Grafana → Explore → datasource de traces e confirme se aparecem traces com
    `service.name = backend-eventos`.
@@ -331,7 +372,6 @@ Itens identificados e fora do escopo desta task:
 - Validar a exportação OTLP no ambiente serverless da Vercel, verificar
   a possibilidade de exportação duplicada e identificar a origem da
   instrumentação HTTP.
-- Remover o campo `color_message` (códigos ANSI) dos logs do uvicorn.
 - Teste automatizado para `uvicorn.access` silenciado (`propagate is False`).
 - Ruído do Sentry nos testes (`SENTRY_DSN=""` no `conftest` raiz).
 - `StarletteDeprecationWarning` (`httpx` → `httpx2`).
