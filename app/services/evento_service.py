@@ -2,6 +2,7 @@ import unicodedata
 import uuid
 from datetime import date
 
+import structlog
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.exceptions import ConflictError, ForbiddenError, NotFoundError
@@ -29,6 +30,8 @@ from app.schemas.evento import (
 )
 from app.utils.event_date import get_iso_week, get_iso_year, parse_event_date, parse_event_time
 from app.utils.slug import generate_slug, resolve_unique_slug
+
+logger = structlog.get_logger(__name__)
 
 REVIEW_ROLES = {Role.SUPER_ADMIN, Role.ADMIN}
 REVIEW_STATUSES = {"em_analise", "recusado"}
@@ -143,8 +146,9 @@ class EventoService:
         payload = data.model_dump()
         if actor_role == Role.PARTICIPANTE:
             payload["status"] = "em_analise"
-        evento = Evento(**payload, slug=slug, created_by=created_by)
-        return await self.repo.create(evento)
+        evento = await self.repo.create(Evento(**payload, slug=slug, created_by=created_by))
+        logger.info("evento.criado", evento_id=str(evento.id), status=evento.status)
+        return evento
 
     async def update_event(
         self,
@@ -169,7 +173,12 @@ class EventoService:
         for key, value in update_data.items():
             setattr(evento, key, value)
 
-        return await self.repo.update(evento)
+        evento = await self.repo.update(evento)
+        # So os nomes dos campos: os valores podem ter texto livre.
+        logger.info(
+            "evento.atualizado", evento_id=str(event_id), campos=sorted(update_data), status=evento.status
+        )
+        return evento
 
     def _ensure_can_update_event(
         self,
@@ -191,25 +200,33 @@ class EventoService:
     async def delete_event(self, event_id: uuid.UUID) -> None:
         evento = await self.get_event_by_id(event_id)
         await self.repo.delete(evento)
+        logger.info("evento.removido", evento_id=str(event_id))
 
     async def publish_event(self, event_id: uuid.UUID) -> Evento:
         evento = await self.get_event_by_id(event_id)
         if evento.status == "em_analise":
             raise ForbiddenError("Eventos em analise devem ser aprovados pela revisao")
         evento.status = "publicado"
-        return await self.repo.update(evento)
+        evento = await self.repo.update(evento)
+        logger.info("evento.publicado", evento_id=str(event_id))
+        return evento
 
     async def approve_event(self, event_id: uuid.UUID) -> Evento:
         evento = await self.get_event_by_id(event_id)
         evento.status = "publicado"
         evento.motivo_recusa = None
-        return await self.repo.update(evento)
+        evento = await self.repo.update(evento)
+        logger.info("evento.aprovado", evento_id=str(event_id))
+        return evento
 
     async def reject_event(self, event_id: uuid.UUID, motivo: str) -> Evento:
         evento = await self.get_event_by_id(event_id)
         evento.status = "recusado"
         evento.motivo_recusa = motivo
-        return await self.repo.update(evento)
+        evento = await self.repo.update(evento)
+        # O motivo e texto livre (pode citar pessoas): fica so o tamanho.
+        logger.info("evento.recusado", evento_id=str(event_id), motivo_tamanho=len(motivo))
+        return evento
 
     async def get_events_by_period(self, periodo: str) -> list[Evento]:
         published = await self.repo.list_by_status("publicado")

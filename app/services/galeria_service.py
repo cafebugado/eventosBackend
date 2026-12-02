@@ -1,5 +1,6 @@
 import uuid
 
+import structlog
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -16,6 +17,8 @@ from app.schemas.galeria import (
     GaleriaFotoUpdate,
     GaleriaFotoUrlCreate,
 )
+
+logger = structlog.get_logger(__name__)
 
 
 def _profile_display_name(profile: UserProfile | None) -> str | None:
@@ -119,7 +122,9 @@ class GaleriaService:
             ordem=ordem,
             uploaded_by=uploaded_by,
         )
-        return await self.repo.add_foto(foto)
+        foto = await self.repo.add_foto(foto)
+        logger.info("galeria.foto_enviada", album_id=str(album_id), foto_id=str(foto.id), origem="upload")
+        return foto
 
     async def add_foto_by_url(
         self,
@@ -137,7 +142,9 @@ class GaleriaService:
             ordem=data.ordem,
             uploaded_by=uploaded_by,
         )
-        return await self.repo.add_foto(foto)
+        foto = await self.repo.add_foto(foto)
+        logger.info("galeria.foto_enviada", album_id=str(album_id), foto_id=str(foto.id), origem="url")
+        return foto
 
     async def update_foto_legenda(self, foto_id: uuid.UUID, data: GaleriaFotoUpdate) -> GaleriaFoto:
         foto = await self.repo.get_foto(foto_id)

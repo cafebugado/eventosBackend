@@ -1,6 +1,7 @@
 import time
 
 import httpx
+import structlog
 from fastapi import HTTPException
 
 from app.core.config import settings
@@ -12,12 +13,18 @@ _CACHE_TTL_SECONDS = 5 * 60
 
 _cache: dict[str, tuple[float, object]] = {}
 
+logger = structlog.get_logger(__name__)
+
 
 async def _get(client: httpx.AsyncClient, url: str, **kwargs: object) -> httpx.Response:
     response = await client.get(url, **kwargs)  # type: ignore[arg-type]
     try:
         response.raise_for_status()
     except httpx.HTTPStatusError as exc:
+        # So o path: a URL completa pode levar query string.
+        logger.warning(
+            "github.api_falhou", status_code=exc.response.status_code, github_path=exc.request.url.path
+        )
         raise HTTPException(
             status_code=502, detail=f"Falha ao consultar a API do GitHub: {exc.response.status_code}"
         ) from exc
@@ -32,6 +39,7 @@ def _cache_get(key: str) -> object | None:
     if time.time() > expires_at:
         del _cache[key]
         return None
+    logger.debug("github.cache_hit", cache_key=key)
     return value
 
 

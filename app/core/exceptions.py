@@ -1,9 +1,8 @@
-import logging
-
+import structlog
 from fastapi import FastAPI, Request, status
 from fastapi.responses import JSONResponse
 
-logger = logging.getLogger(__name__)
+logger = structlog.get_logger(__name__)
 
 
 class AppError(Exception):
@@ -47,7 +46,9 @@ def register_exception_handlers(app: FastAPI) -> None:
 
     @app.exception_handler(Exception)
     async def generic_error_handler(request: Request, exc: Exception) -> JSONResponse:
-        logger.exception("Unhandled exception on %s %s", request.method, request.url.path)
+        # Explicitos de proposito: este handler roda no ServerErrorMiddleware, por fora do
+        # RequestIdMiddleware. As contextvars normalmente ainda estao la, mas nao dependemos disso.
+        logger.exception("http.erro_nao_tratado", method=request.method, path=request.url.path)
         return JSONResponse(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             content={"detail": "Erro interno do servidor. Tente novamente."},

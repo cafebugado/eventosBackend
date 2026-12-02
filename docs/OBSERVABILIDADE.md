@@ -132,21 +132,21 @@ campos no JSON não é garantida:
 
 **Como adicionar um log novo em qualquer lugar do código:**
 
-Em qualquer módulo de `app/` (router, service, repository), basta criar o logger e usá-lo.
-Não é preciso configurar nada no arquivo: a configuração do JSON e dos campos fixos é
-global e acontece uma vez, em `setup_logging()`, na subida do app.
+Use sempre o structlog (não `logging.getLogger`), seguindo a
+[convenção de eventos de domínio](#eventos-de-domínio). Basta criar o logger no módulo e
+usá-lo. Não é preciso configurar nada no arquivo: a configuração do JSON e dos campos fixos
+é global e acontece uma vez, em `setup_logging()`, na subida do app.
 
 ```python
 import structlog
 
 logger = structlog.get_logger(__name__)
 
-# Exemplo ilustrativo: `evento` e `user_id` precisam existir no escopo onde você loga,
-# por exemplo dentro de um service que recebeu o evento e o usuário.
-logger.info("evento_criado", evento_id=evento.id, criado_por=user_id)
+# Dentro de um service, depois que a ação deu certo:
+logger.info("evento.criado", evento_id=str(evento.id), status=evento.status)
 ```
 
-Os pares chave-valor (`evento_id`, `criado_por`) entram como campos no JSON, junto com os
+Os pares chave-valor (`evento_id`, `status`) entram como campos no JSON, junto com os
 campos fixos do contrato (`timestamp`, `level`, `event`, `logger`, `service`,
 `environment`). O valor de `__name__` vira o campo `logger`, por exemplo
 `app.services.evento_service`.
@@ -198,6 +198,52 @@ structlog e da stdlib, em todos os ambientes:
 
 O mascaramento é uma rede de segurança, não uma licença: continue sem logar senha, token
 nem e-mail de propósito.
+
+### Eventos de domínio
+
+Ações importantes do negócio deixam um log com nome no formato **`dominio.acao`**, em
+minúsculo e com `_` dentro de cada parte (`evento.criado`, `auth.login_falhou`). As regras:
+
+- **Onde logar:** nos **services**, depois que a ação deu certo (persistiu). Routers e
+  repositories não logam ações de negócio. Integrações (`app/integrations/`) logam só o que
+  é delas: falhas e detalhes de chamadas externas.
+- **Nível:**
+  - `info` para ações que mudam estado;
+  - `warning` para falhas esperadas (credencial errada, API externa fora);
+  - `error`/`exception` para falhas inesperadas;
+  - `debug` para detalhes úteis só em desenvolvimento.
+- **Campos:** só identificadores (`evento_id`, `album_id`, `alvo_user_id`) e dados
+  técnicos (status, tamanhos, tempos). Nunca dado pessoal nem texto livre digitado pelo
+  usuário. Quando o texto livre importa, logue o tamanho (ex.: `motivo_tamanho`) ou só os
+  nomes dos campos alterados (ex.: `campos`). UUIDs vão como `str`.
+- **Quem fez:** não passe o ator. O `user_id` de quem fez a requisição já entra pelo
+  contexto (ver [`user_id` nos logs](#user_id-nos-logs)). Quando a ação tem outro usuário
+  como alvo, use `alvo_user_id`.
+
+Catálogo atual:
+
+| Evento | Nível | Onde | Campos |
+|---|---|---|---|
+| `evento.criado` | info | `EventoService.create_event` | `evento_id`, `status` |
+| `evento.atualizado` | info | `EventoService.update_event` | `evento_id`, `campos` (só os nomes), `status` |
+| `evento.publicado` | info | `EventoService.publish_event` | `evento_id` |
+| `evento.aprovado` | info | `EventoService.approve_event` | `evento_id` |
+| `evento.recusado` | info | `EventoService.reject_event` | `evento_id`, `motivo_tamanho` |
+| `evento.removido` | info | `EventoService.delete_event` | `evento_id` |
+| `evento.ignorado_na_listagem` | warning | `routers/events.py` (`_serialize_events`) | `evento_id`, `motivo` |
+| `usuario.papel_alterado` | info | `RoleService.assign_user_role` | `alvo_user_id`, `papel_novo`, `ator_papel` |
+| `usuario.papel_removido` | info | `RoleService.remove_user_role` | `alvo_user_id`, `ator_papel` |
+| `galeria.foto_enviada` | info | `GaleriaService.upload_foto` e `add_foto_by_url` | `album_id`, `foto_id`, `origem` (`upload` ou `url`) |
+| `auth.login_falhou` | warning | `AuthService.login` | `motivo` (`credenciais_invalidas` ou `resposta_incompleta`) |
+| `auth.perfil_nao_salvo` | error | `AuthService.register` | `novo_user_id`, `exception` |
+| `auth.reset_senha_falhou` | warning | `AuthService.request_password_reset` | — |
+| `github.api_falhou` | warning | `integrations/github.py` (`_get`) | `status_code`, `github_path` |
+| `github.cache_hit` | debug | `integrations/github.py` (`_cache_get`) | `cache_key` |
+| `storage.upload` | debug | `integrations/supabase_storage.py` | `path`, `content_type`, `otimizada`, `tamanho_original`, `tamanho_final`, `duracao_ms` |
+| `http.erro_nao_tratado` | error | `core/exceptions.py` (handler de `Exception`) | `method`, `path`, `exception` |
+
+O `evento.ignorado_na_listagem` fica no router porque a validação que falha é a da
+serialização da resposta. Ao criar um evento novo, acrescente-o nesta tabela.
 
 ## Sentry (rastreamento de erros)
 
@@ -346,7 +392,7 @@ ferramenta não é ativada, sem erro e sem necessidade de alterar código.
 - **Status 500 assumido.** Se a resposta não passa pelo `send` do middleware, o
   `http.request.completed` registra `status_code: 500`.
 - **Ordem dos logs no 500.** No `TestClient`, o `http.request.completed` saiu antes do
-  log "Unhandled exception". Foi observado só no `TestClient`, não sob o uvicorn.
+  log `http.erro_nao_tratado`. Foi observado só no `TestClient`, não sob o uvicorn.
 - **OpenTelemetry validado localmente, mas não em produção/serverless.**
   Foram observados traces HTTP no Grafana Tempo, incluindo a requisição
   `POST /auth/register` e o span interno `fastapi.dependencies`.
