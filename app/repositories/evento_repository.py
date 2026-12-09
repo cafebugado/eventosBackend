@@ -201,9 +201,7 @@ class EventoRepository:
     ) -> list[tuple[str, int]]:
         month_key = self._event_month_key()
         stmt = self._metrics_filter(
-            select(month_key.label("ano_mes"), func.count())
-            .group_by(month_key)
-            .order_by(month_key),
+            select(month_key.label("ano_mes"), func.count()).group_by(month_key).order_by(month_key),
             date_from=date_from,
             date_to=date_to,
         )
