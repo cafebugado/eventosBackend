@@ -122,24 +122,40 @@ em `develop`:
 
 - Exigir Pull Request antes de merge (minimo 1 aprovacao).
 - Exigir que os status checks `test`, `docker-build` e `commitlint` estejam verdes.
-- Exigir que a branch esteja atualizada com a base antes do merge.
 - Bloquear push direto e force-push/delete da branch.
 
+Diferenca entre as duas branches:
+
+- **`develop`**: exige que a branch do PR esteja atualizada com a base antes do merge
+  (`strict`). E aqui que os PRs de feature se cruzam, entao o CI precisa rodar sobre a
+  versao mais recente da `develop`.
+- **`main`**: **nao** exige branch atualizada. Cada release (`develop` -> `main`) cria na
+  `main` um commit de merge que nao existe na `develop`. Com o `strict` ligado, o release
+  seguinte travaria em "This branch is out-of-date", e o botao **Update branch** falharia,
+  porque a `develop` so aceita mudancas via PR. O commit de merge nao altera nenhum arquivo,
+  entao nao ha risco em dispensar a regra. O CI do PR continua rodando sobre o resultado do
+  merge com a `main`.
+
+Por causa disso, **todo hotfix precisa ser levado tambem para a `develop`** (veja "Fluxo de
+branches"). A regra de branch atualizada nao obriga mais ninguem a lembrar disso.
+
 Se precisar aplicar/reconfigurar manualmente (requer permissao de admin no repositorio),
-o comando equivalente via GitHub CLI e:
+os comandos equivalentes via GitHub CLI sao:
 
 ```bash
-gh api repos/cafebugado/eventosBackend/branches/main/protection \
+# develop (strict=true)
+gh api repos/cafebugado/eventosBackend/branches/develop/protection \
   --method PUT \
   -H "Accept: application/vnd.github+json" \
-  -f required_status_checks[strict]=true \
+  -F required_status_checks[strict]=true \
   -f "required_status_checks[contexts][]=test" \
   -f "required_status_checks[contexts][]=docker-build" \
   -f "required_status_checks[contexts][]=commitlint" \
-  -f enforce_admins=true \
-  -f "required_pull_request_reviews[required_approving_review_count]=1" \
-  -f allow_force_pushes=false \
-  -f allow_deletions=false
-```
+  -F enforce_admins=true \
+  -F "required_pull_request_reviews[required_approving_review_count]=1" \
+  -F restrictions=null \
+  -F allow_force_pushes=false \
+  -F allow_deletions=false
 
-Repita trocando `main` por `develop` no path.
+# main: mesmo comando trocando `develop` por `main` no path e usando strict=false
+```
