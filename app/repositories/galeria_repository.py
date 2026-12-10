@@ -37,9 +37,7 @@ class GaleriaRepository:
 
     async def get_album(self, album_id: uuid.UUID) -> GaleriaAlbum | None:
         result = await self.db.execute(
-            select(GaleriaAlbum)
-            .options(selectinload(GaleriaAlbum.fotos))
-            .where(GaleriaAlbum.id == album_id)
+            select(GaleriaAlbum).options(selectinload(GaleriaAlbum.fotos)).where(GaleriaAlbum.id == album_id)
         )
         return result.scalar_one_or_none()
 
