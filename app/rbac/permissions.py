@@ -29,9 +29,7 @@ PERMISSIONS: dict[str, set[Role]] = {
 
 
 async def get_user_role(user_id: str, db: AsyncSession) -> Role:
-    result = await db.execute(
-        select(UserRole.role).where(UserRole.user_id == uuid.UUID(user_id))
-    )
+    result = await db.execute(select(UserRole.role).where(UserRole.user_id == uuid.UUID(user_id)))
     role = result.scalar_one_or_none()
     return role if role is not None else DEFAULT_ROLE
 
