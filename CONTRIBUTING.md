@@ -105,6 +105,57 @@ Isso ativa dois hooks locais:
 Para escrever a mensagem de forma guiada (opcional), use `cz commit` no lugar de
 `git commit`.
 
+## Versionamento e releases
+
+O projeto usa versionamento semantico (`MAJOR.MINOR.PATCH`), calculado pelo Commitizen a
+partir dos commits desde a ultima versao:
+
+- `fix`, `refactor` e `perf` sobem o **patch** (1.0.0 -> 1.0.1);
+- `feat` sobe o **minor** (1.0.0 -> 1.1.0);
+- breaking change (`feat!:` ou rodape `BREAKING CHANGE:`) sobe o **major** (1.0.0 -> 2.0.0).
+
+A versao fica em `pyproject.toml` (e e repetida em `app/main.py`, exibida no `/docs`). As
+tags (`vX.Y.Z`) e as GitHub Releases sao criadas pelo workflow `release.yml`, nunca a mao.
+
+### Como fazer uma release
+
+1. Atualize a `develop` e as tags, e crie a branch de release:
+
+   ```bash
+   git checkout develop
+   git pull origin develop
+   git fetch --tags
+   cz bump --dry-run          # mostra a proxima versao, sem alterar nada
+   git checkout -b chore/release-vX.Y.Z
+   ```
+
+2. Gere a versao e o changelog, sem commit nem tag:
+
+   ```bash
+   cz bump --files-only --yes
+   ```
+
+   Isso atualiza `pyproject.toml`, `app/main.py` e `CHANGELOG.md`. Revise o trecho novo do
+   `CHANGELOG.md` (pode ajustar o texto a mao) e commite:
+
+   ```bash
+   git add pyproject.toml app/main.py CHANGELOG.md
+   git commit -m "chore(release): vX.Y.Z"
+   ```
+
+3. Abra o PR da branch para a `develop`.
+4. Depois do merge, abra o PR `develop` -> `main`.
+5. Quando o PR for mergeado na `main`, o workflow `release.yml` le a versao do
+   `pyproject.toml`, cria a tag `vX.Y.Z` e a GitHub Release com as notas daquela versao do
+   `CHANGELOG.md`. Se a tag ja existir (merge na `main` sem versao nova), ele nao faz nada.
+
+Nao use `cz bump` sem `--files-only`: ele cria a tag localmente, num commit diferente do
+que vai para a `main`.
+
+Hotfix: a correcao vai para a `main` pelo `hotfix/*` e volta para a `develop`. Para gerar
+uma versao de patch, faca o `cz bump --files-only` dentro da propria branch `hotfix/*`,
+antes de abrir o PR para a `main`.
+
 ## Checklist antes de abrir um Pull Request
 
 - [ ] `ruff check app tests` sem erros.
