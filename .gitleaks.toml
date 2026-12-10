@@ -1,0 +1,18 @@
+# Configuracao do gitleaks (pre-commit e CI). Ver "Seguranca" no CONTRIBUTING.md.
+# Usa as regras padrao do gitleaks e acrescenta a connection string do Postgres,
+# que as regras padrao nao detectam.
+
+[extend]
+useDefault = true
+
+[[rules]]
+id = "postgres-connection-string"
+description = "Connection string do Postgres com senha (ex.: DATABASE_URL do Supabase)"
+regex = '''postgres(?:ql)?(?:\+[a-z0-9]+)?://[^:\s/"'@]+:([^@\s"']+)@[^\s"']+'''
+secretGroup = 1
+keywords = ["postgres://", "postgresql://", "postgresql+"]
+
+  # Senhas de exemplo usadas na documentacao, no .env.example e no docker-compose local
+  [[rules.allowlists]]
+  regexTarget = "secret"
+  regexes = ['''^(postgres|senha|password|changeme|\$\{[A-Z_]+\}|<[^>]+>)$''']
