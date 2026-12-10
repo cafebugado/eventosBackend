@@ -84,6 +84,7 @@ async def _ensure_participant_owns_event(
     if not _is_event_owner(evento, current_user):
         raise ForbiddenError("Permissao insuficiente para esta acao")
 
+
 @router.get("", response_model=EventoPage | list[EventoRead])
 async def list_events(
     limit: int | None = None,

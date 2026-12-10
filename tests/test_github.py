@@ -48,6 +48,7 @@ async def test_github_connection_error():
     assert exc.value.status_code == 502
     assert exc.value.message == "Falha ao consultar a API do GitHub"
 
+
 pytestmark = pytest.mark.asyncio
 
 
