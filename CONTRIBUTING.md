@@ -50,6 +50,10 @@ Motivos:
 - branches no repositorio principal seguem as mesmas regras de CI e de revisao do resto
   do fluxo.
 
+O CI garante a regra: o job `same-repo` falha quando a PR vem de outro repositorio, e como
+ele e um check obrigatorio, o merge fica bloqueado. O job nao faz checkout nem executa
+codigo da PR.
+
 Se o seu clone aponta para um fork, troque o `origin` para o repositorio principal:
 
 ```bash
@@ -123,7 +127,8 @@ As regras abaixo sao aplicadas via GitHub (Settings > Branches), tanto em `main`
 em `develop`:
 
 - Exigir Pull Request antes de merge (minimo 1 aprovacao).
-- Exigir que os status checks `test`, `docker-build` e `commitlint` estejam verdes.
+- Exigir que os status checks `same-repo`, `test`, `docker-build` e `commitlint` estejam
+  verdes.
 - Bloquear push direto e force-push/delete da branch.
 
 Diferenca entre as duas branches:
@@ -150,6 +155,7 @@ gh api repos/cafebugado/eventosBackend/branches/develop/protection \
   --method PUT \
   -H "Accept: application/vnd.github+json" \
   -F required_status_checks[strict]=true \
+  -f "required_status_checks[contexts][]=same-repo" \
   -f "required_status_checks[contexts][]=test" \
   -f "required_status_checks[contexts][]=docker-build" \
   -f "required_status_checks[contexts][]=commitlint" \
