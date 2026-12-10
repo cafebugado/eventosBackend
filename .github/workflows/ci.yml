@@ -16,6 +16,23 @@ jobs:
           echo "::error::PRs de fork nao sao aceitas. Crie a branch no cafebugado/eventosBackend (ver CONTRIBUTING.md)."
           exit 1
 
+  gitleaks:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Procura credenciais (gitleaks)
+        uses: gitleaks/gitleaks-action@v3
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITLEAKS_CONFIG: .gitleaks.toml
+          GITLEAKS_VERSION: "8.30.1"
+          GITLEAKS_ENABLE_COMMENTS: "false"
+
   test:
     runs-on: ubuntu-latest
     steps:

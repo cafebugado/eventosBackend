@@ -206,6 +206,29 @@ ficam desligados de proposito: o GitHub os abre contra a branch padrao (`main`),
 fura o fluxo `develop` -> `main`. Quando houver alerta, a correcao vem pela `develop` (ou
 por um `hotfix/*`, se for urgente).
 
+## Segredos e credenciais
+
+O repositorio e publico: um segredo commitado fica no historico mesmo que seja apagado
+depois. Por isso:
+
+- Credenciais ficam so no `.env` local e nas variaveis da Vercel. O `.gitignore` ignora
+  `.env` e `.env.*` (exceto `.env.example`, que so tem valores de exemplo).
+- O **gitleaks** procura credenciais em duas etapas, com a mesma configuracao
+  (`.gitleaks.toml`): as regras padrao dele (chaves de API, tokens etc.) mais uma regra
+  para connection string do Postgres com senha (`DATABASE_URL`), que as regras padrao nao
+  pegam.
+  - **No commit** (hook do pre-commit): bloqueia o commit que contem um segredo. A
+    primeira execucao demora alguns minutos, porque o pre-commit compila o gitleaks.
+  - **No CI** (job `gitleaks`): repete a checagem nos commits do PR, porque o hook local
+    pode ser pulado com `--no-verify`.
+- No GitHub, o **secret scanning** e o **push protection** tambem estao ativos: o push
+  com um segredo de provedor conhecido e recusado.
+
+Se o gitleaks acusar um segredo **real**, considere-o comprometido: troque a credencial no
+servico de origem e atualize a Vercel. So remover do commit nao basta se ele ja foi
+enviado. Se for um falso positivo (um valor de exemplo), ajuste a lista de valores
+permitidos no `.gitleaks.toml` no proprio PR.
+
 ## Checklist antes de abrir um Pull Request
 
 - [ ] `ruff check app tests` sem erros.
