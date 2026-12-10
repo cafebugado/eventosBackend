@@ -12,13 +12,9 @@ JSONVariant = JSON().with_variant(JSONB(), "postgresql")
 
 class AuditLog(Base):
     __tablename__ = "audit_log"
-    __table_args__ = (
-        CheckConstraint("action IN ('INSERT','UPDATE','DELETE')", name="ck_audit_log_action"),
-    )
+    __table_args__ = (CheckConstraint("action IN ('INSERT','UPDATE','DELETE')", name="ck_audit_log_action"),)
 
-    id: Mapped[uuid.UUID] = mapped_column(
-        UUID(as_uuid=True), primary_key=True, default=uuid.uuid4
-    )
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     user_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), nullable=True, index=True)
     action: Mapped[str] = mapped_column(Text, nullable=False, index=True)
     entity: Mapped[str] = mapped_column(Text, nullable=False, index=True)
