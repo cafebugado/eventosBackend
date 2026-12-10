@@ -50,9 +50,29 @@ Motivos:
 - branches no repositorio principal seguem as mesmas regras de CI e de revisao do resto
   do fluxo.
 
-O CI garante a regra: o job `same-repo` falha quando a PR vem de outro repositorio, e como
-ele e um check obrigatorio, o merge fica bloqueado. O job nao faz checkout nem executa
-codigo da PR.
+Tres camadas garantem a regra:
+
+1. **Pull requests: Collaborators only** (*Settings > General > Features > Pull
+   requests*): so colaboradores do repositorio conseguem abrir PR. Configuracao
+   permanente.
+2. **Interaction limits: Limit to repository collaborators** (*Settings > Moderation
+   options > Interaction limits*): quem nao e colaborador nao consegue comentar, revisar,
+   reagir nem abrir issue. Configuracao **temporaria**: a atual expira em **2027-06-10** e
+   precisa ser renovada antes disso por um admin:
+
+   ```bash
+   gh api -X PUT repos/cafebugado/eventosBackend/interaction-limits \
+     -f limit=collaborators_only -f expiry=six_months
+   ```
+
+   Depois de renovar, atualize a data acima.
+3. **Job `same-repo` no CI** (check obrigatorio em `main` e `develop`): falha quando a PR
+   vem de outro repositorio, e o merge fica bloqueado. O job nao faz checkout nem executa
+   codigo da PR. E a barreira versionada no repositorio: cobre um colaborador abrindo PR a
+   partir do proprio fork e o caso de as configuracoes acima serem desligadas por engano.
+
+Para alguem novo contribuir (inclusive para revisar PRs), um admin precisa primeiro
+convida-lo como colaborador do repositorio.
 
 Se o seu clone aponta para um fork, troque o `origin` para o repositorio principal:
 
