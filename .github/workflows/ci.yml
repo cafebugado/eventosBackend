@@ -7,6 +7,15 @@ on:
     branches: [main, develop]
 
 jobs:
+  same-repo:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Bloqueia PR de fork
+        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository
+        run: |
+          echo "::error::PRs de fork nao sao aceitas. Crie a branch no cafebugado/eventosBackend (ver CONTRIBUTING.md)."
+          exit 1
+
   test:
     runs-on: ubuntu-latest
     steps:
@@ -22,6 +31,9 @@ jobs:
 
       - name: Lint (ruff)
         run: ruff check app tests
+
+      - name: Format check (ruff)
+        run: ruff format --check app tests
 
       - name: Type check (mypy)
         run: mypy app
