@@ -29,7 +29,7 @@ setup_sentry()
 app = FastAPI(
     title="Backend Eventos",
     description="API REST para agenda de eventos, integrando Supabase (DB, Auth e Storage)",
-    version="0.1.0",
+    version="1.0.0",
 )
 
 setup_telemetry(app)
