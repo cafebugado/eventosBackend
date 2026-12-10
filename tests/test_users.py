@@ -14,49 +14,35 @@ def auth_headers(token: str) -> dict[str, str]:
     return {"Authorization": f"Bearer {token}"}
 
 
-async def test_participante_cannot_list_moderators(
-    client: AsyncClient, db_session: AsyncSession
-):
+async def test_participante_cannot_list_moderators(client: AsyncClient, db_session: AsyncSession):
     token, user_id = make_token()
     await set_user_role(db_session, user_id, Role.PARTICIPANTE)
 
-    response = await client.get(
-        "/users/moderators", headers=auth_headers(token)
-    )
+    response = await client.get("/users/moderators", headers=auth_headers(token))
 
     assert response.status_code == 403
 
 
-async def test_admin_can_list_moderators(
-    client: AsyncClient, db_session: AsyncSession
-):
+async def test_admin_can_list_moderators(client: AsyncClient, db_session: AsyncSession):
     token, user_id = make_token()
     await set_user_role(db_session, user_id, Role.ADMIN)
 
-    response = await client.get(
-        "/users/moderators", headers=auth_headers(token)
-    )
+    response = await client.get("/users/moderators", headers=auth_headers(token))
 
     assert response.status_code == 200
     assert isinstance(response.json(), list)
 
 
-async def test_super_admin_can_list_moderators(
-    client: AsyncClient, db_session: AsyncSession
-):
+async def test_super_admin_can_list_moderators(client: AsyncClient, db_session: AsyncSession):
     token, user_id = make_token()
     await set_user_role(db_session, user_id, Role.SUPER_ADMIN)
 
-    response = await client.get(
-        "/users/moderators", headers=auth_headers(token)
-    )
+    response = await client.get("/users/moderators", headers=auth_headers(token))
 
     assert response.status_code == 200
 
 
-async def test_participant_cannot_remove_user_role(
-    client: AsyncClient, db_session: AsyncSession
-):
+async def test_participant_cannot_remove_user_role(client: AsyncClient, db_session: AsyncSession):
     token, user_id = make_token()
     await set_user_role(db_session, user_id, Role.PARTICIPANTE)
 
@@ -75,9 +61,7 @@ async def test_get_my_profile_without_profile_returns_none(
 ):
     token, _ = make_token()
 
-    response = await client.get(
-        "/users/me/profile", headers=auth_headers(token)
-    )
+    response = await client.get("/users/me/profile", headers=auth_headers(token))
 
     assert response.status_code == 200
     assert response.json() is None

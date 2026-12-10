@@ -21,9 +21,7 @@ async def test_list_communities(client: AsyncClient):
     assert isinstance(response.json(), list)
 
 
-async def test_create_community(
-    client: AsyncClient, db_session: AsyncSession
-):
+async def test_create_community(client: AsyncClient, db_session: AsyncSession):
     token, user_id = make_token()
     await set_user_role(db_session, user_id, Role.ADMIN)
 
@@ -38,9 +36,7 @@ async def test_create_community(
     assert response.json()["created_by"] == user_id
 
 
-async def test_update_community(
-    client: AsyncClient, db_session: AsyncSession
-):
+async def test_update_community(client: AsyncClient, db_session: AsyncSession):
     token, user_id = make_token()
     await set_user_role(db_session, user_id, Role.ADMIN)
 
@@ -63,9 +59,7 @@ async def test_update_community(
     assert response.json()["nome"] == "Comunidade Atualizada"
 
 
-async def test_update_nonexistent_community(
-    client: AsyncClient, db_session: AsyncSession
-):
+async def test_update_nonexistent_community(client: AsyncClient, db_session: AsyncSession):
     token, user_id = make_token()
     await set_user_role(db_session, user_id, Role.ADMIN)
 
@@ -78,9 +72,7 @@ async def test_update_nonexistent_community(
     assert response.status_code == 404
 
 
-async def test_delete_community(
-    client: AsyncClient, db_session: AsyncSession
-):
+async def test_delete_community(client: AsyncClient, db_session: AsyncSession):
     token, user_id = make_token()
     await set_user_role(db_session, user_id, Role.ADMIN)
 
@@ -104,9 +96,7 @@ async def test_delete_community(
     assert all(item["id"] != community_id for item in listing.json())
 
 
-async def test_delete_nonexistent_community(
-    client: AsyncClient, db_session: AsyncSession
-):
+async def test_delete_nonexistent_community(client: AsyncClient, db_session: AsyncSession):
     token, user_id = make_token()
     await set_user_role(db_session, user_id, Role.ADMIN)
 
@@ -118,9 +108,7 @@ async def test_delete_nonexistent_community(
     assert response.status_code == 404
 
 
-async def test_create_community_without_name(
-    client: AsyncClient, db_session: AsyncSession
-):
+async def test_create_community_without_name(client: AsyncClient, db_session: AsyncSession):
     token, user_id = make_token()
     await set_user_role(db_session, user_id, Role.ADMIN)
 
@@ -133,9 +121,7 @@ async def test_create_community_without_name(
     assert response.status_code == 422
 
 
-async def test_moderador_can_create_community(
-    client: AsyncClient, db_session: AsyncSession
-):
+async def test_moderador_can_create_community(client: AsyncClient, db_session: AsyncSession):
     token, user_id = make_token()
     await set_user_role(db_session, user_id, Role.MODERADOR)
 
@@ -148,9 +134,7 @@ async def test_moderador_can_create_community(
     assert response.status_code == 201
 
 
-async def test_participante_cannot_create_community(
-    client: AsyncClient, db_session: AsyncSession
-):
+async def test_participante_cannot_create_community(client: AsyncClient, db_session: AsyncSession):
     token, user_id = make_token()
     await set_user_role(db_session, user_id, Role.PARTICIPANTE)
 
@@ -163,9 +147,7 @@ async def test_participante_cannot_create_community(
     assert response.status_code == 403
 
 
-async def test_moderador_can_update_community(
-    client: AsyncClient, db_session: AsyncSession
-):
+async def test_moderador_can_update_community(client: AsyncClient, db_session: AsyncSession):
     admin_token, admin_id = make_token()
     await set_user_role(db_session, admin_id, Role.ADMIN)
 
@@ -189,9 +171,7 @@ async def test_moderador_can_update_community(
     assert response.json()["nome"] == "Comunidade Editada pelo Moderador"
 
 
-async def test_participante_cannot_update_community(
-    client: AsyncClient, db_session: AsyncSession
-):
+async def test_participante_cannot_update_community(client: AsyncClient, db_session: AsyncSession):
     admin_token, admin_id = make_token()
     await set_user_role(db_session, admin_id, Role.ADMIN)
 
@@ -214,9 +194,7 @@ async def test_participante_cannot_update_community(
     assert response.status_code == 403
 
 
-async def test_moderador_can_delete_community(
-    client: AsyncClient, db_session: AsyncSession
-):
+async def test_moderador_can_delete_community(client: AsyncClient, db_session: AsyncSession):
     admin_token, admin_id = make_token()
     await set_user_role(db_session, admin_id, Role.ADMIN)
 
@@ -238,9 +216,7 @@ async def test_moderador_can_delete_community(
     assert response.status_code == 204
 
 
-async def test_participante_cannot_delete_community(
-    client: AsyncClient, db_session: AsyncSession
-):
+async def test_participante_cannot_delete_community(client: AsyncClient, db_session: AsyncSession):
     admin_token, admin_id = make_token()
     await set_user_role(db_session, admin_id, Role.ADMIN)
 

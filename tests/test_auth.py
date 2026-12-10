@@ -36,7 +36,7 @@ async def test_login_success(client: AsyncClient):
         patch(
             "app.repositories.user_repository.UserRepository.get_role_and_profile",
             new_callable=AsyncMock,
-            return_value=(None, None),    
+            return_value=(None, None),
         ),
     ):
         response = await client.post(
@@ -508,9 +508,7 @@ async def test_oauth_start_success(client):
         response = await client.get("/auth/oauth/github")
 
     assert response.status_code == 200
-    assert response.json()["url"] == (
-        "https://github.com/login/oauth/authorize?client_id=test"
-    )
+    assert response.json()["url"] == ("https://github.com/login/oauth/authorize?client_id=test")
 
 
 async def test_oauth_start_with_redirect_url(client):
@@ -546,15 +544,17 @@ async def test_oauth_start_with_redirect_url(client):
         response = await client.get("/auth/oauth/google")
 
     assert response.status_code == 200
-    assert response.json()["url"] == (
-        "https://accounts.google.com/o/oauth2/auth?client_id=test"
-    )
+    assert response.json()["url"] == ("https://accounts.google.com/o/oauth2/auth?client_id=test")
 
 
 async def test_get_me_success(client):
     user_id = str(uuid4())
 
-    fake_profile = type("FakeProfile", (), {"provider": "github"},)()
+    fake_profile = type(
+        "FakeProfile",
+        (),
+        {"provider": "github"},
+    )()
 
     async def fake_get_current_user():
         return CurrentUser(
@@ -595,9 +595,7 @@ async def test_update_password_success(client):
     fake_client = SimpleNamespace(
         auth=SimpleNamespace(
             sign_in_with_password=MagicMock(return_value={"user": {"id": user_id}}),
-            admin=SimpleNamespace(
-                update_user_by_id=MagicMock(return_value=None)
-            ),
+            admin=SimpleNamespace(update_user_by_id=MagicMock(return_value=None)),
         )
     )
 
@@ -670,9 +668,7 @@ async def test_update_password_invalid_current_password(client):
 
     fake_client = SimpleNamespace(
         auth=SimpleNamespace(
-            sign_in_with_password=MagicMock(
-                side_effect=AuthApiError("Invalid login credentials", 400, None)
-            ),
+            sign_in_with_password=MagicMock(side_effect=AuthApiError("Invalid login credentials", 400, None)),
             admin=SimpleNamespace(
                 update_user_by_id=MagicMock(),
             ),
@@ -709,11 +705,7 @@ async def test_update_password_invalid_current_password(client):
 
 
 async def test_reset_password_success(client):
-    fake_client = SimpleNamespace(
-        auth=SimpleNamespace(
-            reset_password_for_email=MagicMock(return_value=None)
-        )
-    )
+    fake_client = SimpleNamespace(auth=SimpleNamespace(reset_password_for_email=MagicMock(return_value=None)))
 
     with patch(
         "app.services.auth_service.get_supabase_client",
@@ -726,17 +718,13 @@ async def test_reset_password_success(client):
 
     assert response.status_code == 204
 
-    fake_client.auth.reset_password_for_email.assert_called_once_with(
-        "ingrid@example.com"
-    )
+    fake_client.auth.reset_password_for_email.assert_called_once_with("ingrid@example.com")
 
 
 async def test_reset_password_supabase_error(client):
     fake_client = SimpleNamespace(
         auth=SimpleNamespace(
-            reset_password_for_email=MagicMock(
-                side_effect=AuthApiError("User not found", 404, None)
-            )
+            reset_password_for_email=MagicMock(side_effect=AuthApiError("User not found", 404, None))
         )
     )
 
@@ -751,9 +739,7 @@ async def test_reset_password_supabase_error(client):
 
     assert response.status_code == 204
 
-    fake_client.auth.reset_password_for_email.assert_called_once_with(
-        "ingrid@example.com"
-    )
+    fake_client.auth.reset_password_for_email.assert_called_once_with("ingrid@example.com")
 
 
 async def test_login_without_access_token(client):
@@ -783,10 +769,8 @@ async def test_register_auth_error(client):
         "FakeAuth",
         (),
         {
-            "sign_up": lambda self, payload: (
-                (_ for _ in ()). throw(
-                    AuthApiError("Invalid signup request", 400, None)
-                )
+            "sign_up": lambda self, payload: (_ for _ in ()).throw(
+                AuthApiError("Invalid signup request", 400, None)
             )
         },
     )()
@@ -819,9 +803,7 @@ async def test_register_without_user_returned(client):
     fake_auth = type(
         "FakeAuth",
         (),
-        {
-            "sign_up": lambda self, payload: SimpleNamespace(user=None)
-        },
+        {"sign_up": lambda self, payload: SimpleNamespace(user=None)},
     )()
 
     fake_client = type("FakeClient", (), {"auth": fake_auth})()
@@ -853,9 +835,7 @@ async def test_register_database_error(client):
     user_id = str(uuid4())
 
     fake_user = type("FakeUser", (), {"id": user_id})()
-    fake_sign_up_result = type(
-        "FakeSignUpResult", (), {"user": fake_user}
-    )()
+    fake_sign_up_result = type("FakeSignUpResult", (), {"user": fake_user})()
 
     fake_auth = type(
         "FakeAuth",
@@ -893,9 +873,7 @@ async def test_register_database_error(client):
         )
 
     assert response.status_code == 400
-    assert response.json()["detail"] == (
-        "Erro ao salvar perfil. Tente novamente mais tarde."
-    )
+    assert response.json()["detail"] == ("Erro ao salvar perfil. Tente novamente mais tarde.")
     mock_upsert_profile.assert_awaited_once()
 
 
@@ -905,19 +883,15 @@ async def test_register_login_error_requires_email_confirmation(client):
     user_id = str(uuid4())
 
     fake_user = type("FakeUser", (), {"id": user_id})()
-    fake_sign_up_result = type(
-        "FakeSignUpResult", (), {"user": fake_user}
-    )()
+    fake_sign_up_result = type("FakeSignUpResult", (), {"user": fake_user})()
 
     fake_auth = type(
         "FakeAuth",
         (),
         {
             "sign_up": lambda self, payload: fake_sign_up_result,
-            "sign_in_with_password": lambda self, payload: (
-                (_ for _ in ()).throw(
-                    AuthApiError("Email not confirmed", 400, None)
-                )
+            "sign_in_with_password": lambda self, payload: (_ for _ in ()).throw(
+                AuthApiError("Email not confirmed", 400, None)
             ),
         },
     )()

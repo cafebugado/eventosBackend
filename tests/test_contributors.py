@@ -35,9 +35,7 @@ async def test_list_contributors(client: AsyncClient):
     assert isinstance(response.json(), list)
 
 
-async def test_create_and_get_contributor(
-    client: AsyncClient, db_session: AsyncSession
-):
+async def test_create_and_get_contributor(client: AsyncClient, db_session: AsyncSession):
     token = await admin_token(db_session)
 
     created = await client.post(
@@ -56,26 +54,18 @@ async def test_create_and_get_contributor(
     assert response.json()["id"] == contributor_id
 
 
-async def test_create_duplicate_contributor(
-    client: AsyncClient, db_session: AsyncSession
-):
+async def test_create_duplicate_contributor(client: AsyncClient, db_session: AsyncSession):
     token = await admin_token(db_session)
     payload = contributor_payload("octocat")
 
-    first = await client.post(
-        "/contributors", json=payload, headers=auth_headers(token)
-    )
-    second = await client.post(
-        "/contributors", json=payload, headers=auth_headers(token)
-    )
+    first = await client.post("/contributors", json=payload, headers=auth_headers(token))
+    second = await client.post("/contributors", json=payload, headers=auth_headers(token))
 
     assert first.status_code == 201
     assert second.status_code == 409
 
 
-async def test_update_contributor(
-    client: AsyncClient, db_session: AsyncSession
-):
+async def test_update_contributor(client: AsyncClient, db_session: AsyncSession):
     token = await admin_token(db_session)
 
     created = await client.post(
@@ -96,9 +86,7 @@ async def test_update_contributor(
     assert response.json()["nome"] == "Octocat Atualizado"
 
 
-async def test_update_nonexistent_contributor(
-    client: AsyncClient, db_session: AsyncSession
-):
+async def test_update_nonexistent_contributor(client: AsyncClient, db_session: AsyncSession):
     token = await admin_token(db_session)
 
     response = await client.put(
@@ -110,9 +98,7 @@ async def test_update_nonexistent_contributor(
     assert response.status_code == 404
 
 
-async def test_delete_contributor(
-    client: AsyncClient, db_session: AsyncSession
-):
+async def test_delete_contributor(client: AsyncClient, db_session: AsyncSession):
     token = await admin_token(db_session)
 
     created = await client.post(
@@ -134,9 +120,7 @@ async def test_delete_contributor(
     assert lookup.status_code == 404
 
 
-async def test_delete_nonexistent_contributor(
-    client: AsyncClient, db_session: AsyncSession
-):
+async def test_delete_nonexistent_contributor(client: AsyncClient, db_session: AsyncSession):
     token = await admin_token(db_session)
 
     response = await client.delete(
@@ -146,9 +130,8 @@ async def test_delete_nonexistent_contributor(
 
     assert response.status_code == 404
 
-async def test_create_contributor_with_invalid_username(
-    client: AsyncClient, db_session: AsyncSession
-):
+
+async def test_create_contributor_with_invalid_username(client: AsyncClient, db_session: AsyncSession):
     token = await admin_token(db_session)
 
     response = await client.post(
@@ -160,9 +143,7 @@ async def test_create_contributor_with_invalid_username(
     assert response.status_code == 422
 
 
-async def test_get_github_user(
-    client: AsyncClient, monkeypatch: pytest.MonkeyPatch
-):
+async def test_get_github_user(client: AsyncClient, monkeypatch: pytest.MonkeyPatch):
     async def fake_get_user_info(username: str) -> GitHubUserInfo:
         return GitHubUserInfo(
             github_username=username,

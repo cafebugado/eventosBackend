@@ -22,8 +22,8 @@ async def test_health_returns_ok_when_database_is_available(
 
 
 async def test_health_returns_503_when_database_fails(
-        client: AsyncClient,
-        db_session,
+    client: AsyncClient,
+    db_session,
 ):
     with patch.object(
         db_session,
@@ -31,7 +31,6 @@ async def test_health_returns_503_when_database_fails(
         new_callable=AsyncMock,
         side_effect=Exception("Database unavailable"),
     ):
-
         response = await client.get("/health")
 
     assert response.status_code == 503
@@ -76,9 +75,7 @@ async def test_og_returns_event_metadata(client: AsyncClient):
     )
 
     with patch("app.routers.meta.EventoService") as service_mock:
-        service_mock.return_value.get_event_by_slug_or_id = AsyncMock(
-            return_value=evento
-        )
+        service_mock.return_value.get_event_by_slug_or_id = AsyncMock(return_value=evento)
 
         response = await client.get(
             "/og",
@@ -128,10 +125,7 @@ async def test_sitemap_returns_valid_xml_with_only_published_events(
 
     root = ET.fromstring(response.text)
     namespace = {"sm": "http://www.sitemaps.org/schemas/sitemap/0.9"}
-    urls = [
-        element.text
-        for element in root.findall("sm:url/sm:loc", namespace)
-    ]
+    urls = [element.text for element in root.findall("sm:url/sm:loc", namespace)]
 
     assert "https://agendas-eventos.vercel.app/" in urls
     assert "https://agendas-eventos.vercel.app/eventos/meetup-python" in urls

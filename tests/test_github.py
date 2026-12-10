@@ -214,15 +214,17 @@ async def test_get_user_info(monkeypatch: pytest.MonkeyPatch):
 async def test_get_user_info_uses_login_when_name_is_missing(
     monkeypatch: pytest.MonkeyPatch,
 ):
-    mock_github_response(
-        monkeypatch,
-        {
-            "login": "octocat",
-            "name": None,
-            "avatar_url": "https://example.com/avatar.png",
-            "html_url": "https://github.com/octocat"
-        },
-    ),
+    (
+        mock_github_response(
+            monkeypatch,
+            {
+                "login": "octocat",
+                "name": None,
+                "avatar_url": "https://example.com/avatar.png",
+                "html_url": "https://github.com/octocat",
+            },
+        ),
+    )
 
     result = await github.get_user_info("octocat")
 

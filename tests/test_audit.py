@@ -48,22 +48,16 @@ async def create_audit_log(
 async def test_list_audit_logs_requires_admin(client: AsyncClient):
     token, _ = make_token()
 
-    response = await client.get(
-        "/audit-logs", headers=auth_headers(token)
-    )
+    response = await client.get("/audit-logs", headers=auth_headers(token))
 
     assert response.status_code == 403
 
 
-async def test_list_audit_logs_as_admin(
-    client: AsyncClient, db_session: AsyncSession
-):
+async def test_list_audit_logs_as_admin(client: AsyncClient, db_session: AsyncSession):
     token = await admin_token(db_session)
     await create_audit_log(db_session)
 
-    response = await client.get(
-        "/audit-logs", headers=auth_headers(token)
-    )
+    response = await client.get("/audit-logs", headers=auth_headers(token))
 
     assert response.status_code == 200
     body = response.json()
@@ -75,9 +69,7 @@ async def test_list_audit_logs_as_admin(
     assert body["page_size"] == 20
 
 
-async def test_list_audit_logs_filters_by_action(
-    client: AsyncClient, db_session: AsyncSession
-):
+async def test_list_audit_logs_filters_by_action(client: AsyncClient, db_session: AsyncSession):
     token = await admin_token(db_session)
     await create_audit_log(db_session, action="INSERT")
     await create_audit_log(db_session, action="DELETE", entity_id="456")
@@ -94,14 +86,10 @@ async def test_list_audit_logs_filters_by_action(
     assert body["items"][0]["action"] == "DELETE"
 
 
-async def test_list_audit_logs_filters_by_entity(
-    client: AsyncClient, db_session: AsyncSession
-):
+async def test_list_audit_logs_filters_by_entity(client: AsyncClient, db_session: AsyncSession):
     token = await admin_token(db_session)
     await create_audit_log(db_session, entity="eventos")
-    await create_audit_log(
-        db_session, entity="usuarios", entity_id="456"
-    )
+    await create_audit_log(db_session, entity="usuarios", entity_id="456")
 
     response = await client.get(
         "/audit-logs",
@@ -115,9 +103,7 @@ async def test_list_audit_logs_filters_by_entity(
     assert body["items"][0]["entity"] == "usuarios"
 
 
-async def test_list_audit_logs_filters_by_user(
-    client: AsyncClient, db_session: AsyncSession
-):
+async def test_list_audit_logs_filters_by_user(client: AsyncClient, db_session: AsyncSession):
     token = await admin_token(db_session)
     target_user_id = uuid.uuid4()
     await create_audit_log(db_session, user_id=target_user_id)
@@ -135,9 +121,7 @@ async def test_list_audit_logs_filters_by_user(
     assert body["items"][0]["user_id"] == str(target_user_id)
 
 
-async def test_list_audit_logs_filters_by_date(
-    client: AsyncClient, db_session: AsyncSession
-):
+async def test_list_audit_logs_filters_by_date(client: AsyncClient, db_session: AsyncSession):
     token = await admin_token(db_session)
     await create_audit_log(
         db_session,
@@ -161,9 +145,7 @@ async def test_list_audit_logs_filters_by_date(
     assert body["items"][0]["entity_id"] == "456"
 
 
-async def test_list_audit_logs_pagination(
-    client: AsyncClient, db_session: AsyncSession
-):
+async def test_list_audit_logs_pagination(client: AsyncClient, db_session: AsyncSession):
     token = await admin_token(db_session)
     await create_audit_log(db_session, entity_id="1")
     await create_audit_log(db_session, entity_id="2")
@@ -186,22 +168,16 @@ async def test_list_audit_logs_pagination(
 async def test_list_audit_users_requires_admin(client: AsyncClient):
     token, _ = make_token()
 
-    response = await client.get(
-        "/audit-logs/users", headers=auth_headers(token)
-    )
+    response = await client.get("/audit-logs/users", headers=auth_headers(token))
 
     assert response.status_code == 403
 
 
-async def test_list_audit_users_as_admin(
-    client: AsyncClient, db_session: AsyncSession
-):
+async def test_list_audit_users_as_admin(client: AsyncClient, db_session: AsyncSession):
     token = await admin_token(db_session)
     await create_audit_log(db_session, user_id=uuid.uuid4())
 
-    response = await client.get(
-        "/audit-logs/users", headers=auth_headers(token)
-    )
+    response = await client.get("/audit-logs/users", headers=auth_headers(token))
 
     assert response.status_code == 200
     assert isinstance(response.json(), list)
@@ -209,9 +185,7 @@ async def test_list_audit_users_as_admin(
     assert "user_id" in response.json()[0]
 
 
-async def test_list_audit_logs_filters_by_date_to(
-    client: AsyncClient, db_session: AsyncSession
-):
+async def test_list_audit_logs_filters_by_date_to(client: AsyncClient, db_session: AsyncSession):
     token = await admin_token(db_session)
     await create_audit_log(
         db_session,
@@ -236,9 +210,7 @@ async def test_list_audit_logs_filters_by_date_to(
     assert body["items"][0]["entity_id"] == "1"
 
 
-async def test_list_audit_logs_orders_by_created_at_desc(
-    client: AsyncClient, db_session: AsyncSession
-):
+async def test_list_audit_logs_orders_by_created_at_desc(client: AsyncClient, db_session: AsyncSession):
     token = await admin_token(db_session)
 
     await create_audit_log(
@@ -267,9 +239,7 @@ async def test_list_audit_logs_orders_by_created_at_desc(
     assert [item["entity_id"] for item in items] == ["2", "3", "1"]
 
 
-async def test_list_audit_logs_returns_empty_page(
-    client: AsyncClient, db_session: AsyncSession
-):
+async def test_list_audit_logs_returns_empty_page(client: AsyncClient, db_session: AsyncSession):
     token = await admin_token(db_session)
 
     response = await client.get(
