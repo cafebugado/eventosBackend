@@ -18,6 +18,14 @@ updates:
     groups:
       python-minor-patch:
         update-types: ["minor", "patch"]
+    ignore:
+      # SQLAlchemy 2.1 muda a tipagem de Select e quebra o mypy; o pyproject trava em <2.1
+      # ate a migracao ser feita (issue propria).
+      - dependency-name: "sqlalchemy"
+        update-types: ["version-update:semver-minor", "version-update:semver-major"]
+      # O supabase exige httpx<0.29; remover quando o supabase aceitar a 0.29.
+      - dependency-name: "httpx"
+        versions: [">=0.29"]
 
   # Actions usadas nos workflows de .github/workflows
   - package-ecosystem: "github-actions"
