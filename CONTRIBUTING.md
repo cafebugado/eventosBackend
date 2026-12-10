@@ -197,6 +197,10 @@ Como tratar os PRs:
 - **ruff**: a versao fica fixada em dois lugares (`pyproject.toml` e
   `.pre-commit-config.yaml`), entao o Dependabot abre dois PRs para ela. Mergeie os dois
   juntos, para o hook e o CI continuarem formatando igual.
+- **Excecoes configuradas** (`ignore` no `dependabot.yml`): o Dependabot nao propoe o
+  SQLAlchemy 2.1 (muda a tipagem de `Select` e quebra o mypy; o `pyproject.toml` trava em
+  `<2.1` ate a migracao) nem o `httpx` 0.29 (o `supabase` exige `httpx<0.29`). Ao resolver
+  o motivo, remova a excecao correspondente.
 - **Imagem `python` do `Dockerfile`**: trocar `python:3.12-slim` por outra versao muda o
   Python em que a API roda. So aceite junto com o `python-version` do CI. Se nao for a
   hora, feche o PR comentando `@dependabot ignore this minor version`.
