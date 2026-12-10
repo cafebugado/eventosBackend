@@ -12,7 +12,9 @@ usando o Supabase apenas como Postgres (conexao direta), Auth (JWT) e Storage.
 - httpx (integracao GitHub)
 - supabase-py (Storage, com Service Role Key)
 - Pytest + pytest-asyncio + httpx.AsyncClient
-- ruff + mypy
+- ruff (lint + formatacao) + mypy
+- Pillow (otimizacao de imagens para WebP)
+- structlog, Sentry e OpenTelemetry (observabilidade)
 - Docker / docker-compose
 
 ## Arquitetura
@@ -24,28 +26,40 @@ Router (FastAPI) -> Service (regra de negocio) -> Repository (queries) -> Model 
 ```
 
 - `app/routers`: endpoints HTTP, dependencias de auth/RBAC.
+- `app/api/deps.py`: providers de services para injecao via `Depends` (hoje usados nas
+  rotas de tags; os demais routers ainda instanciam o service no endpoint).
 - `app/services`: regras de negocio (slug, recomendacoes, RBAC de papeis, etc.).
 - `app/repositories`: acesso a dados via SQLAlchemy, sem regra de negocio.
-- `app/models`: entidades SQLAlchemy mapeando as 9 tabelas existentes no Supabase.
+- `app/models`: entidades SQLAlchemy mapeando as 10 tabelas existentes no Supabase.
 - `app/schemas`: DTOs Pydantic de entrada/saida.
 - `app/rbac`: enum de papeis, matriz de permissoes e dependencies (`require_role`,
   `require_permission`).
-- `app/integrations`: Supabase Storage (upload/remocao de imagens) e cliente GitHub
-  (com cache em memoria de 5 min).
+- `app/integrations`: cliente Supabase (`supabase_client.py`), Storage (upload/remocao de
+  imagens, convertidas para WebP com cache de 1 ano), Auth (login por senha/OAuth) e
+  cliente GitHub (com cache em memoria de 5 min).
+- `app/core`: configuracao, seguranca (JWT), logging, telemetria, middleware de request id
+  e rate limit.
 - `app/utils`: geracao de slug (`slug.py`) e parsing de `data_evento` DD/MM/YYYY
   (`event_date.py`) — compativeis com `src/utils/slug.js` e `src/utils/eventDate.js`
-  do frontend.
+  do frontend —, alem de otimizacao de imagem (`image.py`) e validadores.
 
 ## Configuracao
 
 Copie `.env.example` para `.env` e preencha:
 
-- `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`: usados apenas para Storage (bucket `imagens`).
-- `SUPABASE_JWT_SECRET`: usado para validar localmente o JWT emitido pelo Supabase Auth
-  (Dashboard > Settings > API > JWT Settings).
+- `SUPABASE_URL`: URL do projeto. Usada pelo Storage/Auth e para montar a URL do JWKS
+  que valida os tokens.
+- `SUPABASE_SERVICE_ROLE_KEY`: chave privilegiada usada pelo Storage e pelo Auth.
+- `SUPABASE_STORAGE_BUCKET`: bucket das imagens (padrao `imagens`).
+- `SUPABASE_JWT_SECRET`: existe na config, mas hoje nao e usada (a validacao de JWT e
+  feita via JWKS; veja "Autenticacao e RBAC").
 - `DATABASE_URL`: conexao direta ao Postgres do Supabase via `asyncpg`.
 - `GITHUB_TOKEN`, `GITHUB_REPO`, `GITHUB_REPO_BACKEND`: integracao com a API do GitHub.
+- `OAUTH_REDIRECT_URL`: para onde o Supabase redireciona apos o login social.
 - `CORS_ORIGINS`: lista separada por virgula das origens do frontend.
+- `SENTRY_DSN`, `OTEL_EXPORTER_OTLP_ENDPOINT`, `OTEL_EXPORTER_OTLP_HEADERS`,
+  `SERVICE_NAME`, `ENVIRONMENT` (na Vercel vem de `VERCEL_ENV`) e `LOG_LEVEL`:
+  observabilidade (veja a secao "Observabilidade").
 
 ### Obtendo o `.env` rapidamente (devs do time)
 
@@ -74,15 +88,25 @@ peca para o time rodar o script novamente.
 
 ## Autenticacao e RBAC
 
-- Login/cadastro continuam via **Supabase Auth** no frontend. O backend apenas valida o
-  `access_token` (HS256, `SUPABASE_JWT_SECRET`, audience `authenticated`) e extrai o
-  `user_id` (`sub`).
-- Papeis (`super_admin` > `admin` > `moderador`, default `moderador`) ficam na tabela
-  `user_roles`. Como o backend conecta com credenciais privilegiadas (bypass RLS), toda
-  autorizacao e feita em Python (`app/rbac/permissions.py`), via `require_role(...)` e
+- Os usuarios ficam no **Supabase Auth**. O backend expoe `/auth/*` (login por senha,
+  cadastro, OAuth GitHub/Google, troca e reset de senha), que conversa com o Supabase.
+- Rotas protegidas recebem `Authorization: Bearer <access_token>`. O backend valida o token
+  localmente com a chave publica do **JWKS** do Supabase
+  (`{SUPABASE_URL}/auth/v1/.well-known/jwks.json`), algoritmo **ES256**, audience
+  `authenticated`, e extrai o `user_id` (`sub`).
+- Papeis (`super_admin` > `admin` > `moderador` > `participante`) ficam na tabela
+  `user_roles`. Todo usuario novo (cadastro ou primeiro login OAuth) recebe
+  `participante`, que tambem e o papel usado quando o usuario nao tem linha em
+  `user_roles`.
+- Como o backend conecta com credenciais privilegiadas (bypass RLS), toda autorizacao e
+  feita em Python (`app/rbac/permissions.py`), via `require_role(...)` e
   `require_permission(...)`.
 - `admin` so pode atribuir/remover o papel `moderador` e nao pode alterar papeis de
   `admin`/`super_admin`. `super_admin` gerencia qualquer papel.
+- Eventos criados por `participante` entram como `em_analise` e precisam ser aprovados
+  (`/approve`) ou recusados com motivo (`/reject`) por `admin`/`super_admin`.
+- Rate limit (por IP): login 10/min, cadastro e reset de senha 5/min, rotas do GitHub
+  30/min.
 
 ## Decisoes registradas
 
@@ -91,7 +115,9 @@ peca para o time rodar o script novamente.
   pode ser feita depois via Alembic + backfill.
 - **Auditoria via triggers SQL existentes**: `audit_log` continua sendo populada pelos
   triggers do Postgres (migrations 001-018 do Supabase). O backend expoe apenas leitura
-  (`GET /audit-logs`, `GET /audit-logs/users`).
+  (`GET /audit-logs`, `GET /audit-logs/users`). Para o trigger saber quem fez a mudanca,
+  cada sessao de banco grava o usuario autenticado em `app.current_user_id`
+  (`app/db/session.py`).
 - **Fallback de coluna `status` ausente** (presente no JS antigo) **nao foi portado** —
   a tabela `eventos` ja possui a coluna `status` (migration 016).
 - **OG tags e sitemap**: implementados em `/og` e `/sitemap.xml` consultando o backend
@@ -101,16 +127,17 @@ peca para o time rodar o script novamente.
   001-018). A revisao Alembic `0001_baseline` nao executa DDL; apos configurar
   `DATABASE_URL`, rode `alembic stamp 0001` para sincronizar o historico sem recriar
   tabelas. Novas evolucoes de schema devem ser criadas como revisoes a partir da
-  baseline.
+  baseline (hoje vao ate a `0007`).
 
 ## Observabilidade
 
-A API tem 3 ferramentas open source de observabilidade, todas opcionais e ativadas
-apenas se a respectiva variavel de ambiente estiver preenchida:
-
-- **Sentry** — rastreamento de erros (stack trace, contexto da requisicao).
-- **structlog** — logs estruturados em JSON.
+- **structlog** — logs estruturados em JSON (sempre ativo).
+- **Sentry** — rastreamento de erros (stack trace, contexto da requisicao). Ativo se
+  `SENTRY_DSN` estiver preenchida.
 - **OpenTelemetry → Grafana Cloud** — tracing distribuido e performance por endpoint.
+  Ativo se `OTEL_EXPORTER_OTLP_ENDPOINT` estiver preenchida.
+- **`X-Request-ID`** — toda resposta traz um `request_id`, que tambem aparece em todo log
+  da requisicao e na tag do Sentry.
 
 O endpoint `GET /health` tambem verifica a conexao com o banco antes de responder.
 
@@ -140,16 +167,23 @@ cp .env.example .env  # preencha as variaveis
 uvicorn app.main:app --reload
 ```
 
-## Testes
+## Testes e qualidade
+
+Os mesmos comandos que o CI roda:
 
 ```bash
-pytest
 ruff check app tests
+ruff format --check app tests
 mypy app
+pytest --cov=app --cov-report=term-missing   # cobertura minima: 55%
 ```
 
-Os testes de integracao usam SQLite em memoria (via `aiosqlite`) e um
-`SUPABASE_JWT_SECRET` de teste para gerar tokens validos sem depender do Supabase real.
+Para corrigir a formatacao, rode `ruff format app tests`. Com o pre-commit instalado
+(veja [CONTRIBUTING.md](CONTRIBUTING.md)), o `ruff check --fix` e o `ruff format` rodam
+sozinhos a cada commit.
+
+Os testes de integracao usam SQLite em memoria (via `aiosqlite`) e geram tokens com uma
+chave EC de teste, mockando o cliente JWKS. Nao dependem do Supabase real.
 
 ## Endpoints principais
 
@@ -157,11 +191,13 @@ Consulte `/docs` (Swagger) apos subir a API. Resumo por dominio:
 
 | Dominio | Prefixo | RBAC |
 |---|---|---|
-| Eventos | `/events` | leitura publica (`/published`, `/upcoming`, `/slug/*`, `/by-period/*`, `/recommended`); escrita exige papel autenticado |
-| Tags | `/tags`, `/events/{id}/tags`, `/events/tags-map` | leitura publica; escrita exige `canManageTags`/`canDeleteTags` |
-| Usuarios/Papeis | `/users/*` | `/me/*` autenticado; listagem/atribuicao exige `admin`/`super_admin` |
-| Comunidades | `/communities` | leitura publica; escrita autenticada |
-| Galeria | `/gallery/albums`, `/gallery/photos` | leitura publica; escrita exige `canUploadImages` |
+| Auth | `/auth/*` | publico (login, cadastro, OAuth, reset de senha); `/me` e `/update-password` autenticados |
+| Eventos | `/events` | leitura publica (`/published`, `/upcoming`, `/stats/public`, `/slug/*`, `/by-period/*`, `/recommended`); demais rotas exigem papel autenticado; `/approve` e `/reject` so `admin`/`super_admin` |
+| Tags | `/tags`, `/events/{id}/tags`, `/events/tags-map` | leitura publica; escrita exige `canManageTags`/`canDeleteTags`; `PUT /events/{id}/tags` exige `canCreateEvents` (participante so no proprio evento) |
+| Usuarios/Papeis | `/users/*` | `/me/*` autenticado; `GET /users` so `super_admin`; moderadores e atribuicao `admin`/`super_admin` |
+| Comunidades | `/communities` | leitura publica; escrita exige `canManageComunidades` |
+| Galeria | `/gallery/albums`, `/gallery/photos` | leitura publica; escrita exige `canManageGaleria` |
+| Dashboard | `/dashboard/summary` | autenticado; o conteudo varia conforme o papel |
 | Contribuidores | `/contributors` | leitura publica; escrita exige `canManageContributors` |
 | Auditoria | `/audit-logs` | `admin`/`super_admin` |
 | GitHub | `/github/*` | publico, com rate limit (30/min) e cache de 5 min |
@@ -169,9 +205,9 @@ Consulte `/docs` (Swagger) apos subir a API. Resumo por dominio:
 
 ## Contribuindo
 
-Fluxo de branches (`main`/`develop`/`feature`/`fix`/`hotfix`), padrao de commits
-(Conventional Commits via Commitizen) e checklist de Pull Request estao descritos em
-[CONTRIBUTING.md](CONTRIBUTING.md).
+Fluxo de branches (`main`/`develop` e branches `feat/`, `fix/`, `hotfix/` etc.), padrao de
+commits (Conventional Commits via Commitizen), regras de PR (sem PRs de fork) e checklist
+estao descritos em [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Migracao incremental do frontend
 

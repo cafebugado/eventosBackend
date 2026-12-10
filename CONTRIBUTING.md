@@ -50,6 +50,10 @@ Motivos:
 - branches no repositorio principal seguem as mesmas regras de CI e de revisao do resto
   do fluxo.
 
+O CI garante a regra: o job `same-repo` falha quando a PR vem de outro repositorio, e como
+ele e um check obrigatorio, o merge fica bloqueado. O job nao faz checkout nem executa
+codigo da PR.
+
 Se o seu clone aponta para um fork, troque o `origin` para o repositorio principal:
 
 ```bash
@@ -95,7 +99,8 @@ pre-commit install --hook-type commit-msg --hook-type pre-commit
 
 Isso ativa dois hooks locais:
 - `commit-msg`: valida a mensagem do commit antes de aceitar (mesmo padrao do CI).
-- `pre-commit`: roda `ruff --fix` nos arquivos alterados.
+- `pre-commit`: roda `ruff --fix` e `ruff format` nos arquivos alterados. Se algum arquivo
+  for reformatado, o commit para: revise, faca `git add` de novo e commite.
 
 Para escrever a mensagem de forma guiada (opcional), use `cz commit` no lugar de
 `git commit`.
@@ -154,6 +159,7 @@ antes de abrir o PR para a `main`.
 ## Checklist antes de abrir um Pull Request
 
 - [ ] `ruff check app tests` sem erros.
+- [ ] `ruff format --check app tests` sem erros (corrija com `ruff format app tests`).
 - [ ] `mypy app` sem erros.
 - [ ] `pytest --cov=app --cov-report=term-missing` passando (cobertura minima: 55%).
 - [ ] Se houve mudanca de schema, incluir a revisao Alembic correspondente.
@@ -172,7 +178,8 @@ As regras abaixo sao aplicadas via GitHub (Settings > Branches), tanto em `main`
 em `develop`:
 
 - Exigir Pull Request antes de merge (minimo 1 aprovacao).
-- Exigir que os status checks `test`, `docker-build` e `commitlint` estejam verdes.
+- Exigir que os status checks `same-repo`, `test`, `docker-build` e `commitlint` estejam
+  verdes.
 - Bloquear push direto e force-push/delete da branch.
 
 Diferenca entre as duas branches:
@@ -199,6 +206,7 @@ gh api repos/cafebugado/eventosBackend/branches/develop/protection \
   --method PUT \
   -H "Accept: application/vnd.github+json" \
   -F required_status_checks[strict]=true \
+  -f "required_status_checks[contexts][]=same-repo" \
   -f "required_status_checks[contexts][]=test" \
   -f "required_status_checks[contexts][]=docker-build" \
   -f "required_status_checks[contexts][]=commitlint" \

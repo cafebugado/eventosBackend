@@ -16,9 +16,7 @@ if TYPE_CHECKING:
 class GaleriaAlbum(Base):
     __tablename__ = "galeria_albuns"
 
-    id: Mapped[uuid.UUID] = mapped_column(
-        UUID(as_uuid=True), primary_key=True, default=uuid.uuid4
-    )
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     evento_id: Mapped[uuid.UUID | None] = mapped_column(
         UUID(as_uuid=True),
         ForeignKey("eventos.id", ondelete="SET NULL"),
@@ -35,9 +33,7 @@ class GaleriaAlbum(Base):
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
     )
 
-    fotos: Mapped[list["GaleriaFoto"]] = relationship(
-        back_populates="album", cascade="all, delete-orphan"
-    )
+    fotos: Mapped[list["GaleriaFoto"]] = relationship(back_populates="album", cascade="all, delete-orphan")
     evento: Mapped["Evento | None"] = relationship(viewonly=True)
     comunidade: Mapped["Comunidade | None"] = relationship(viewonly=True)
 
@@ -45,9 +41,7 @@ class GaleriaAlbum(Base):
 class GaleriaFoto(Base):
     __tablename__ = "galeria_fotos"
 
-    id: Mapped[uuid.UUID] = mapped_column(
-        UUID(as_uuid=True), primary_key=True, default=uuid.uuid4
-    )
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     album_id: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True), ForeignKey("galeria_albuns.id", ondelete="CASCADE"), nullable=False, index=True
     )

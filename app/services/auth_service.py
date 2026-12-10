@@ -209,9 +209,7 @@ class AuthService:
             provider=profile.provider if profile else None,
         )
 
-    async def update_password(
-        self, current_user: CurrentUser, senha_atual: str, nova_senha: str
-    ) -> None:
+    async def update_password(self, current_user: CurrentUser, senha_atual: str, nova_senha: str) -> None:
         if not current_user.email:
             raise ValidationAppError("Usuario sem email cadastrado")
 

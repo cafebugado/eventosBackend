@@ -91,9 +91,7 @@ async def test_get_all_event_tags_map_is_public(client: AsyncClient, db_session:
     event_resp = await client.post("/events", json=event_payload, headers=auth_headers(token))
     event_id = event_resp.json()["id"]
 
-    await client.put(
-        f"/events/{event_id}/tags", json={"tag_ids": [tag_id]}, headers=auth_headers(token)
-    )
+    await client.put(f"/events/{event_id}/tags", json={"tag_ids": [tag_id]}, headers=auth_headers(token))
 
     # Sem header de auth — a rota e publica, mas um bug de ordem de rotas
     # (events.router registrado antes de tags.router em app/main.py) fazia o
@@ -172,9 +170,7 @@ async def test_set_event_tags_forbidden_uses_injected_evento_service(
     app.dependency_overrides[get_evento_service] = lambda: evento_service
     app.dependency_overrides[get_tag_service] = lambda: tag_service
 
-    response = await client.put(
-        f"/events/{event_id}/tags", json={"tag_ids": []}, headers=auth_headers(token)
-    )
+    response = await client.put(f"/events/{event_id}/tags", json={"tag_ids": []}, headers=auth_headers(token))
 
     assert response.status_code == 403
     assert response.json()["detail"] == "Permissao insuficiente para esta acao"

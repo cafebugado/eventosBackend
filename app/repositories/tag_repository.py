@@ -46,9 +46,7 @@ class TagRepository:
         return list(result.scalars().all())
 
     async def get_event_tags_map(self) -> dict[uuid.UUID, list[Tag]]:
-        result = await self.db.execute(
-            select(EventoTag.evento_id, Tag).join(Tag, EventoTag.tag_id == Tag.id)
-        )
+        result = await self.db.execute(select(EventoTag.evento_id, Tag).join(Tag, EventoTag.tag_id == Tag.id))
         mapping: dict[uuid.UUID, list[Tag]] = {}
         for evento_id, tag in result.all():
             mapping.setdefault(evento_id, []).append(tag)
@@ -58,10 +56,7 @@ class TagRepository:
         self, *, limit: int = 10, date_from: str | None = None, date_to: str | None = None
     ) -> list[tuple[uuid.UUID, str, str, int]]:
         total = func.count(EventoTag.evento_id)
-        stmt = (
-            select(Tag.id, Tag.nome, Tag.cor, total)
-            .join(EventoTag, EventoTag.tag_id == Tag.id)
-        )
+        stmt = select(Tag.id, Tag.nome, Tag.cor, total).join(EventoTag, EventoTag.tag_id == Tag.id)
         if date_from is not None or date_to is not None:
             date_key = (
                 func.substr(Evento.data_evento, 7, 4)
