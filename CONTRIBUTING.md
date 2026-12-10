@@ -156,6 +156,36 @@ Hotfix: a correcao vai para a `main` pelo `hotfix/*` e volta para a `develop`. P
 uma versao de patch, faca o `cz bump --files-only` dentro da propria branch `hotfix/*`,
 antes de abrir o PR para a `main`.
 
+## Dependabot
+
+O Dependabot (`.github/dependabot.yml`) abre PRs de atualizacao toda segunda-feira, as
+09h, sempre contra a `develop`:
+
+- `pip`: `pyproject.toml` e `requirements.txt`;
+- `github-actions`: actions usadas em `.github/workflows`;
+- `docker`: imagem base do `Dockerfile`;
+- `pre-commit`: `rev` dos hooks do `.pre-commit-config.yaml`.
+
+Atualizacoes minor/patch de cada ecossistema vem agrupadas num PR so; atualizacoes major
+vem em PRs separados. Os commits ja seguem o padrao (`chore(deps): ...`), entao passam no
+`commitlint`.
+
+Como tratar os PRs:
+
+- Seguem a mesma revisao de qualquer PR: CI verde e 1 aprovacao. Em atualizacao major,
+  leia as notas de versao que o Dependabot anexa ao PR antes de aprovar.
+- **ruff**: a versao fica fixada em dois lugares (`pyproject.toml` e
+  `.pre-commit-config.yaml`), entao o Dependabot abre dois PRs para ela. Mergeie os dois
+  juntos, para o hook e o CI continuarem formatando igual.
+- **Imagem `python` do `Dockerfile`**: trocar `python:3.12-slim` por outra versao muda o
+  Python em que a API roda. So aceite junto com o `python-version` do CI. Se nao for a
+  hora, feche o PR comentando `@dependabot ignore this minor version`.
+
+Alertas de seguranca aparecem em *Security > Dependabot*. Os PRs automaticos de seguranca
+ficam desligados de proposito: o GitHub os abre contra a branch padrao (`main`), o que
+fura o fluxo `develop` -> `main`. Quando houver alerta, a correcao vem pela `develop` (ou
+por um `hotfix/*`, se for urgente).
+
 ## Checklist antes de abrir um Pull Request
 
 - [ ] `ruff check app tests` sem erros.
