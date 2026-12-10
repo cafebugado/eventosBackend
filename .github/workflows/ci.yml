@@ -43,8 +43,12 @@ jobs:
           python-version: "3.12"
           cache: pip
 
+      # Primeiro as versoes fixadas de producao (o que a Vercel instala), depois as
+      # ferramentas de desenvolvimento. Um conflito no requirements.txt reprova o CI.
       - name: Install dependencies
-        run: pip install -e ".[dev]"
+        run: |
+          pip install -r requirements.txt
+          pip install -e ".[dev]"
 
       - name: Lint (ruff)
         run: ruff check app tests
