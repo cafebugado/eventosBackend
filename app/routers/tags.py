@@ -4,7 +4,6 @@ from fastapi import APIRouter, Depends
 
 from app.api.deps import get_evento_service, get_tag_service
 from app.core.exceptions import ForbiddenError
-
 from app.core.security import CurrentUser
 from app.rbac.permissions import get_current_user_role, require_permission
 from app.rbac.roles import Role
