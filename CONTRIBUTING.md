@@ -99,7 +99,8 @@ pre-commit install --hook-type commit-msg --hook-type pre-commit
 
 Isso ativa dois hooks locais:
 - `commit-msg`: valida a mensagem do commit antes de aceitar (mesmo padrao do CI).
-- `pre-commit`: roda `ruff --fix` nos arquivos alterados.
+- `pre-commit`: roda `ruff --fix` e `ruff format` nos arquivos alterados. Se algum arquivo
+  for reformatado, o commit para: revise, faca `git add` de novo e commite.
 
 Para escrever a mensagem de forma guiada (opcional), use `cz commit` no lugar de
 `git commit`.
@@ -107,6 +108,7 @@ Para escrever a mensagem de forma guiada (opcional), use `cz commit` no lugar de
 ## Checklist antes de abrir um Pull Request
 
 - [ ] `ruff check app tests` sem erros.
+- [ ] `ruff format --check app tests` sem erros (corrija com `ruff format app tests`).
 - [ ] `mypy app` sem erros.
 - [ ] `pytest --cov=app --cov-report=term-missing` passando (cobertura minima: 55%).
 - [ ] Se houve mudanca de schema, incluir a revisao Alembic correspondente.
