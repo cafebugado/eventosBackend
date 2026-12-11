@@ -1,8 +1,9 @@
 import uuid
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends
 
 from app.api.deps import get_evento_service, get_tag_service
+from app.core.exceptions import ForbiddenError
 from app.core.security import CurrentUser
 from app.rbac.permissions import get_current_user_role, require_permission
 from app.rbac.roles import Role
@@ -75,7 +76,7 @@ async def set_event_tags(
     if current_role == Role.PARTICIPANTE:
         evento = await evento_service.get_event_by_id(event_id)
         if evento.created_by != uuid.UUID(current_user.id):
-            raise HTTPException(status.HTTP_403_FORBIDDEN, "Permissao insuficiente para esta acao")
+            raise ForbiddenError("Permissao insuficiente para esta acao")
 
     tags = await service.set_event_tags(event_id, data.tag_ids)
     return [TagRead.model_validate(t) for t in tags]
