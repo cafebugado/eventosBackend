@@ -23,9 +23,7 @@ class ContribuinteRepository:
         return result.scalar_one_or_none()
 
     async def get_by_github_username(self, username: str) -> Contribuinte | None:
-        result = await self.db.execute(
-            select(Contribuinte).where(Contribuinte.github_username == username)
-        )
+        result = await self.db.execute(select(Contribuinte).where(Contribuinte.github_username == username))
         return result.scalar_one_or_none()
 
     async def create(self, contribuinte: Contribuinte) -> Contribuinte:

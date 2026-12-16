@@ -22,6 +22,15 @@ def setup_sentry() -> None:
         dsn=settings.SENTRY_DSN,
         environment=settings.ENVIRONMENT,
         traces_sample_rate=0.1,
+        # O SDK 3 coleta mais dados por padrao. Restringe ao que o 2.x enviava:
+        # sem cookies (sessao do Supabase), sem corpo de request (pode ter dados
+        # pessoais), sem dados do usuario e sem parametros das queries SQL.
+        data_collection={
+            "user_info": False,
+            "cookies": {"mode": "off"},
+            "http_bodies": [],
+            "database_query_data": False,
+        },
     )
 
 

@@ -22,9 +22,7 @@ router = APIRouter(prefix="/auth", tags=["auth"])
 
 @router.post("/login", response_model=LoginResponse)
 @limiter.limit("10/minute")
-async def login(
-    request: Request, data: LoginRequest, db: AsyncSession = Depends(get_db)
-) -> LoginResponse:
+async def login(request: Request, data: LoginRequest, db: AsyncSession = Depends(get_db)) -> LoginResponse:
     service = AuthService(db)
     return await service.login(data.email, data.password)
 
@@ -46,9 +44,7 @@ async def oauth_start(provider: str, db: AsyncSession = Depends(get_db)) -> OAut
 
 
 @router.post("/oauth/callback", response_model=LoginResponse)
-async def oauth_callback(
-    data: OAuthCallbackRequest, db: AsyncSession = Depends(get_db)
-) -> LoginResponse:
+async def oauth_callback(data: OAuthCallbackRequest, db: AsyncSession = Depends(get_db)) -> LoginResponse:
     service = AuthService(db)
     return await service.oauth_callback(data)
 

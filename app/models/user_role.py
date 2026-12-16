@@ -12,9 +12,7 @@ from app.rbac.roles import Role
 class UserRole(Base):
     __tablename__ = "user_roles"
 
-    id: Mapped[uuid.UUID] = mapped_column(
-        UUID(as_uuid=True), primary_key=True, default=uuid.uuid4
-    )
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     user_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), nullable=False, unique=True, index=True)
     role: Mapped[Role] = mapped_column(
         Enum(Role, name="app_role", values_callable=lambda enum: [e.value for e in enum]),

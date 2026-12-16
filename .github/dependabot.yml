@@ -1,0 +1,73 @@
+# Atualizacoes automaticas de dependencias (ver "Dependabot" no CONTRIBUTING.md).
+# Todos os PRs miram a develop e seguem o fluxo normal de revisao.
+version: 2
+
+updates:
+  # Dependencias Python: pyproject.toml e requirements.txt
+  - package-ecosystem: "pip"
+    directory: "/"
+    target-branch: "develop"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      time: "09:00"
+      timezone: "America/Sao_Paulo"
+    commit-message:
+      prefix: "chore"
+      include: "scope"
+    groups:
+      python-minor-patch:
+        update-types: ["minor", "patch"]
+    ignore:
+      # SQLAlchemy 2.1 muda a tipagem de Select e quebra o mypy; o pyproject trava em <2.1
+      # ate a migracao ser feita (issue propria).
+      - dependency-name: "sqlalchemy"
+        update-types: ["version-update:semver-minor", "version-update:semver-major"]
+      # O supabase exige httpx<0.29; remover quando o supabase aceitar a 0.29.
+      - dependency-name: "httpx"
+        versions: [">=0.29"]
+
+  # Actions usadas nos workflows de .github/workflows
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    target-branch: "develop"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      time: "09:00"
+      timezone: "America/Sao_Paulo"
+    commit-message:
+      prefix: "chore"
+      include: "scope"
+    groups:
+      actions-minor-patch:
+        update-types: ["minor", "patch"]
+
+  # Imagem base do Dockerfile
+  - package-ecosystem: "docker"
+    directory: "/"
+    target-branch: "develop"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      time: "09:00"
+      timezone: "America/Sao_Paulo"
+    commit-message:
+      prefix: "chore"
+      include: "scope"
+
+  # rev dos hooks do .pre-commit-config.yaml
+  - package-ecosystem: "pre-commit"
+    directory: "/"
+    target-branch: "develop"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      time: "09:00"
+      timezone: "America/Sao_Paulo"
+    commit-message:
+      prefix: "chore"
+      include: "scope"
+    groups:
+      pre-commit-hooks:
+        patterns: ["*"]

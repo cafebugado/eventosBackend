@@ -41,9 +41,7 @@ class GaleriaService:
         )
         profiles_map: dict[uuid.UUID, UserProfile] = {}
         if user_ids:
-            result = await self.db.execute(
-                select(UserProfile).where(UserProfile.user_id.in_(user_ids))
-            )
+            result = await self.db.execute(select(UserProfile).where(UserProfile.user_id.in_(user_ids)))
             profiles_map = {profile.user_id: profile for profile in result.scalars().all()}
 
         def _profile_for(user_id: uuid.UUID | None) -> UserProfile | None:
@@ -161,4 +159,4 @@ def _extract_path_from_prefix(public_url: str, prefix: str) -> str | None:
     idx = public_url.find(marker)
     if idx == -1:
         return None
-    return f"{prefix}/{public_url[idx + len(marker):]}"
+    return f"{prefix}/{public_url[idx + len(marker) :]}"

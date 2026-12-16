@@ -17,9 +17,7 @@ class EventoTag(Base):
     __tablename__ = "evento_tags"
     __table_args__ = (UniqueConstraint("evento_id", "tag_id", name="uq_evento_tags"),)
 
-    id: Mapped[uuid.UUID] = mapped_column(
-        UUID(as_uuid=True), primary_key=True, default=uuid.uuid4
-    )
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     evento_id: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True), ForeignKey("eventos.id", ondelete="CASCADE"), nullable=False, index=True
     )

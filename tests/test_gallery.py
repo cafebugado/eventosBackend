@@ -18,9 +18,7 @@ async def test_list_albums_public_is_public_and_returns_empty_list(client: Async
     assert response.json() == []
 
 
-async def test_list_albums_public_resolves_denormalized_names(
-    client: AsyncClient, db_session: AsyncSession
-):
+async def test_list_albums_public_resolves_denormalized_names(client: AsyncClient, db_session: AsyncSession):
     creator_id = uuid.uuid4()
     uploader_id = uuid.uuid4()
 

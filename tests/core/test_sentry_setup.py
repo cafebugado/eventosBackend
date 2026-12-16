@@ -26,6 +26,12 @@ def test_setup_sentry_inits_with_environment_and_sample_rate(init_calls, monkeyp
             "dsn": "https://key@example.invalid/1",
             "environment": "preview",
             "traces_sample_rate": 0.1,
+            "data_collection": {
+                "user_info": False,
+                "cookies": {"mode": "off"},
+                "http_bodies": [],
+                "database_query_data": False,
+            },
         }
     ]
 
