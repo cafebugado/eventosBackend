@@ -380,9 +380,7 @@ async def test_approve_event_clears_motivo_recusa(client: AsyncClient, db_sessio
     )
     assert reject_response.json()["motivo_recusa"] == "Faltou o link de inscricao do evento"
 
-    approve_response = await client.post(
-        f"/events/{event_id}/approve", headers=auth_headers(admin_token)
-    )
+    approve_response = await client.post(f"/events/{event_id}/approve", headers=auth_headers(admin_token))
     assert approve_response.status_code == 200
     assert approve_response.json()["status"] == "publicado"
     assert approve_response.json()["motivo_recusa"] is None
@@ -407,9 +405,7 @@ async def test_participant_can_edit_own_published_event_and_it_returns_to_review
     create_response = await client.post("/events", json=payload, headers=auth_headers(participant_token))
     event_id = create_response.json()["id"]
 
-    approve_response = await client.post(
-        f"/events/{event_id}/approve", headers=auth_headers(admin_token)
-    )
+    approve_response = await client.post(f"/events/{event_id}/approve", headers=auth_headers(admin_token))
     assert approve_response.json()["status"] == "publicado"
 
     update_response = await client.put(

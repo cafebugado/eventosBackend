@@ -28,9 +28,7 @@ class RoleService:
         rows = await self.repo.list_roles_by([Role.MODERADOR])
         return await self._merge_with_email(rows)
 
-    async def _merge_with_email(
-        self, rows: list[tuple[UserRole, UserProfile | None]]
-    ) -> list[dict]:
+    async def _merge_with_email(self, rows: list[tuple[UserRole, UserProfile | None]]) -> list[dict]:
         emails = await self.repo.get_emails([role.user_id for role, _ in rows])
         return [
             {
@@ -46,9 +44,7 @@ class RoleService:
             for role, profile in rows
         ]
 
-    async def assign_user_role(
-        self, actor_role: Role, target_user_id: uuid.UUID, new_role: Role
-    ) -> UserRole:
+    async def assign_user_role(self, actor_role: Role, target_user_id: uuid.UUID, new_role: Role) -> UserRole:
         if actor_role == Role.SUPER_ADMIN:
             return await self.repo.upsert_role(target_user_id, new_role)
 

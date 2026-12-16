@@ -22,9 +22,7 @@ class UserRepository:
 
     async def list_roles(self) -> list[tuple[UserRole, UserProfile | None]]:
         result = await self.db.execute(
-            select(UserRole, UserProfile).outerjoin(
-                UserProfile, UserRole.user_id == UserProfile.user_id
-            )
+            select(UserRole, UserProfile).outerjoin(UserProfile, UserRole.user_id == UserProfile.user_id)
         )
         return [tuple(row) for row in result.all()]  # type: ignore[misc]
 
@@ -66,9 +64,7 @@ class UserRepository:
         await self.db.commit()
         return True
 
-    async def get_role_and_profile(
-        self, user_id: uuid.UUID
-    ) -> tuple[UserRole | None, UserProfile | None]:
+    async def get_role_and_profile(self, user_id: uuid.UUID) -> tuple[UserRole | None, UserProfile | None]:
         result = await self.db.execute(
             select(UserRole, UserProfile)
             .outerjoin(UserProfile, UserRole.user_id == UserProfile.user_id)

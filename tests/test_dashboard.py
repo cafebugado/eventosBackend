@@ -90,9 +90,7 @@ async def test_dashboard_summary_counts_and_rbac(client: AsyncClient, db_session
     assert data["atividade_recente"] == []
 
 
-async def test_dashboard_summary_admin_sees_management_blocks(
-    client: AsyncClient, db_session: AsyncSession
-):
+async def test_dashboard_summary_admin_sees_management_blocks(client: AsyncClient, db_session: AsyncSession):
     token, user_id = make_token()
     await set_user_role(db_session, user_id, Role.ADMIN)
 

@@ -72,9 +72,7 @@ class DashboardService:
         upcoming_task = self.evento_service.get_upcoming_events(5)
         pending_review_task = self._get_pending_review(can_review)
         comunidades_task = self._count_or_none(self.comunidade_repo.count_all, can_manage_comunidades)
-        contribuintes_task = self._count_or_none(
-            self.contribuinte_repo.count_all, can_manage_contributors
-        )
+        contribuintes_task = self._count_or_none(self.contribuinte_repo.count_all, can_manage_contributors)
         fotos_task = self._count_or_none(self.galeria_repo.count_fotos, can_manage_galeria)
         usuarios_task = self._count_or_none(self.user_repo.count_all, can_manage_users)
         activity_task = self._get_recent_activity(can_manage_users)
@@ -96,9 +94,7 @@ class DashboardService:
         contribuintes_count = cast("int | None", results[4])
         fotos_count = cast("int | None", results[5])
         usuarios_count = cast("int | None", results[6])
-        atividade_recente, atividade_usuarios = cast(
-            "tuple[list[AuditLogRead], list[AuditUser]]", results[7]
-        )
+        atividade_recente, atividade_usuarios = cast("tuple[list[AuditLogRead], list[AuditUser]]", results[7])
 
         return DashboardSummary(
             eventos=DashboardEventCounts(**counts),
@@ -112,9 +108,7 @@ class DashboardService:
             atividade_usuarios=atividade_usuarios,
         )
 
-    async def _count_or_none(
-        self, count_fn: "Callable[[], Awaitable[int]]", enabled: bool
-    ) -> int | None:
+    async def _count_or_none(self, count_fn: "Callable[[], Awaitable[int]]", enabled: bool) -> int | None:
         if not enabled:
             return None
         return await count_fn()
@@ -122,9 +116,7 @@ class DashboardService:
     async def _get_pending_review(self, can_review: bool) -> list[Evento]:
         if not can_review:
             return []
-        eventos, _ = await self.evento_service.get_events_page(
-            page=1, page_size=5, status="em_analise"
-        )
+        eventos, _ = await self.evento_service.get_events_page(page=1, page_size=5, status="em_analise")
         return eventos
 
     async def _get_recent_activity(

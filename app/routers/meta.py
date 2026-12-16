@@ -38,7 +38,7 @@ async def get_og_tags(path: str = Query(...), db: AsyncSession = Depends(get_db)
     if not path.startswith(prefix):
         return default
 
-    slug = path[len(prefix):].strip("/")
+    slug = path[len(prefix) :].strip("/")
     if not slug:
         return default
 
@@ -75,8 +75,6 @@ async def get_sitemap(db: AsyncSession = Depends(get_db)) -> Response:
 
     xml = (
         '<?xml version="1.0" encoding="UTF-8"?>'
-        '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'
-        + "".join(urls)
-        + "</urlset>"
+        '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">' + "".join(urls) + "</urlset>"
     )
     return Response(content=xml, media_type="application/xml")

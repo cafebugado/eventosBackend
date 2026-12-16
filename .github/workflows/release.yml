@@ -1,0 +1,77 @@
+name: release
+
+# Cria a tag vX.Y.Z e a GitHub Release quando a versao do pyproject.toml muda na main.
+# A versao e o CHANGELOG.md sao atualizados antes, por `cz bump --files-only` num PR de
+# release (ver CONTRIBUTING.md). Merge na main sem versao nova nao gera nada.
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Le a versao do pyproject.toml
+        id: version
+        run: |
+          version=$(python3 -c "import tomllib; print(tomllib.load(open('pyproject.toml', 'rb'))['project']['version'])")
+          echo "tag=v$version" >> "$GITHUB_OUTPUT"
+
+      - name: Verifica se a tag ja existe
+        id: check
+        env:
+          TAG: ${{ steps.version.outputs.tag }}
+        run: |
+          if git ls-remote --exit-code --tags origin "refs/tags/$TAG" > /dev/null; then
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+            echo "A tag $TAG ja existe: nada a fazer."
+          else
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Extrai as notas da versao do CHANGELOG.md
+        if: steps.check.outputs.exists == 'false'
+        env:
+          TAG: ${{ steps.version.outputs.tag }}
+        run: |
+          python3 - <<'PY'
+          import os
+
+          tag = os.environ["TAG"]
+          notes, inside = [], False
+          with open("CHANGELOG.md", encoding="utf-8") as changelog:
+              for line in changelog.read().splitlines():
+                  if line.startswith("## "):
+                      if inside:
+                          break
+                      inside = line.startswith(f"## {tag} ")
+                      continue
+                  if inside:
+                      notes.append(line)
+
+          text = "\n".join(notes).strip()
+          if not text:
+              raise SystemExit(
+                  f"::error::Secao {tag} nao encontrada no CHANGELOG.md. "
+                  "Gere a versao com `cz bump --files-only` (ver CONTRIBUTING.md)."
+              )
+          with open("release-notes.md", "w", encoding="utf-8") as out:
+              out.write(text + "\n")
+          PY
+
+      - name: Cria a tag e a GitHub Release
+        if: steps.check.outputs.exists == 'false'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.version.outputs.tag }}
+        run: gh release create "$TAG" --target "$GITHUB_SHA" --title "$TAG" --notes-file release-notes.md

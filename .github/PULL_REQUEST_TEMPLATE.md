@@ -9,6 +9,7 @@
 ## Checklist
 
 - [ ] `ruff check app tests` sem erros
+- [ ] `ruff format --check app tests` sem erros
 - [ ] `mypy app` sem erros
 - [ ] `pytest --cov=app --cov-report=term-missing` passando
 - [ ] Commits seguem Conventional Commits

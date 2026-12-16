@@ -11,9 +11,7 @@ from app.db.base import Base
 class Contribuinte(Base):
     __tablename__ = "contribuintes"
 
-    id: Mapped[uuid.UUID] = mapped_column(
-        UUID(as_uuid=True), primary_key=True, default=uuid.uuid4
-    )
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     github_username: Mapped[str] = mapped_column(Text, nullable=False, unique=True)
     nome: Mapped[str] = mapped_column(Text, nullable=False, index=True)
     avatar_url: Mapped[str] = mapped_column(Text, nullable=False)
